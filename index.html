@@ -109,7 +109,7 @@ section>h2{margin-bottom:12px}
   <div class="dlog" id="deepLog" aria-live="polite"></div>
   <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
   <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
-  <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · motivate me · open today · call me (your name)</div>
+  <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · motivate me · how much per day · open today · call me (your name) · or ask anything</div>
  </div>
  <button id="deepBtn" aria-expanded="false" aria-controls="deepPanel">Deep</button>
 </div>
@@ -354,6 +354,7 @@ function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textConte
 function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));return vs.find(v=>/Daniel|Arthur|Google UK English Male|Oliver|George|Ryan/i.test(v.name))||vs.find(v=>/en-GB/i.test(v.lang))||vs[0]||null}catch(e){return null}}
 function stopVoice(){setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 async function speak(text){
+ text=String(text).replace(/(\d) cr\b/g,'$1 crore');
  dlog('Deep',text);setTalk(true);
  try{
   if(tts===null){tts=false;if(window.claude&&window.claude.use){try{tts=(await window.claude.use('tts'))||false}catch(e){tts=false}}}
@@ -393,6 +394,10 @@ async function handle(raw){
  if(/earned|made|income/.test(q)&&n){const o=dayObj(k);o.earned=(o.earned||0)+(+n);o.ts=Date.now();saveDay(k);refresh();return speak(`Recorded ${n} earned. Every pound from your own work counts double.`)}
  if(/restaurant|customer|client/.test(q)&&n){const o=dayObj(k);o.cust=+n;o.ts=Date.now();saveDay(k);refresh();return speak(`${n} paying restaurants. Ask the happiest one for a referral.`)}
  if(/net worth/.test(q)&&n){const o=dayObj(k);o.nw=+n;o.ts=Date.now();saveDay(k);refresh();return speak(`Net worth recorded: ${crore(+n).replace('₹','')} rupees. ${(+n/3e9*100).toFixed(3)} percent of the way to three hundred crore.`)}
+ if(/divide|per day|per month|per year|a day|daily target|each day|every day|how much (do|should|must) i|need to (make|earn)/.test(q)&&/target|goal|crore|earn|make|money|need/.test(q)){
+  const left=Math.max(1,Math.ceil((END-parse(k))/864e5)),nw=latest('nw',k)||0,gap=Math.max(0,3e9-nw);
+  const pd=gap/left,pm=pd*30.44,py=pd*365.25;
+  return speak(`Three hundred crore${nw?' minus your logged net worth':''}, spread over ${fmt(left)} days, is about ${crore(pd).replace('₹','')} rupees of growth per day. That is roughly ${crore(pm).replace('₹','')} a month, or ${crore(py).replace('₹','')} a year. Don't let that frighten you. A business grows slowly at first, then fast, so the early years are about building the engine, not hitting the daily number.`)}
  if(/how far|progress|goal|where am i/.test(q)){const nw=latest('nw',k),left=Math.ceil((END-parse(k))/864e5);return speak(`${fmt(left)} days remain. ${nw?'Net worth logged is '+crore(nw).replace('₹','')+' rupees.':'Log your net worth any day and I will track it.'} ${Math.round(totalMin()/60)} hours invested so far, and a ${streak(k)} day streak.`)}
  if(/streak/.test(q)){const s=streak(k);return speak(s?`${s} days in a row.`:`No streak yet. Ninety minutes today starts one.`)}
  if(/motivat|pep|encourag|inspire|tired|lazy|can'?t/.test(q)){
@@ -406,11 +411,65 @@ async function handle(raw){
   if(/home/.test(q)){location.hash='';return speak('Home.')}
  }
  if(/thank/.test(q))return speak('Always. Now, back to work.');
- return speak(`I didn't quite catch that. Try: brief me, what's left, mark block 1 done, or log 90 minutes.`);
+ return askAI(raw);
+}
+/* ---------- Deep's AI brain ---------- */
+let engine=null,engineLoading=null;const chatHist=[];
+const MODEL_F16='Qwen2.5-1.5B-Instruct-q4f16_1-MLC',MODEL_F32='Qwen2.5-1.5B-Instruct-q4f32_1-MLC';
+function context(){
+ const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),pi=Math.max(0,phaseOf(y)),left=Math.ceil((END-d)/864e5);
+ const recent=[];for(let i=1;i<=7;i++){const kk=addDays(k,-i),o=days[kk];recent.push(`${kk}: ${o?(o.min||0)+' min, '+Object.values(o.tasks||{}).filter(Boolean).length+' tasks done'+(o.note?', note: '+String(o.note).slice(0,100):''):'nothing logged'}`)}
+ return `You are Deep, a calm, polite, butler-like personal assistant inside a goal-tracker website. Speak in plain spoken English, 1 to 4 short sentences, no lists, no markdown, no emoji. Be warm, direct and practical. Never invent facts about the user; use only the data below. If asked to do maths, do it carefully and give rounded numbers.
+User situation: works in a restaurant 3 PM to midnight every day, uses mornings to build small AI tools for restaurants, moving to Portugal in 2027, has a credit card debt being paid off, wants to buy a 35 lakh rupee home, and wants 300 crore rupees net worth by 31 Dec 2045.
+Today: ${DN[d.getDay()]} ${k}. Days left to goal: ${left}. Phase ${pi+1} ${PHASES[pi].n}, target: ${PHASES[pi].target}. This month's focus: ${pl.f}. Month tasks: ${pl.t.join('; ')}.
+Streak: ${streak(k)} days. Total hours on goal: ${Math.round(totalMin()/60)}. Card balance: ${latest('debt',k)??2000} GBP. Paying restaurants: ${latest('cust',k)??0}. Net worth logged: ${latest('nw',k)??'not logged'} INR.
+Tasks still open today: ${todoToday().map(x=>x[1]).join('; ')||'none'}.
+Last 7 days: ${recent.join(' | ')}`;
+}
+function aiButton(){
+ if(document.getElementById('deepAI'))return;
+ const b=document.createElement('button');b.id='deepAI';b.className='main';b.textContent="Turn on Deep's AI brain";b.style.marginTop='8px';b.style.width='100%';
+ b.onclick=()=>{b.remove();loadEngine(true)};D.log.after(b);
+}
+async function loadEngine(say){
+ if(engine)return engine;if(engineLoading)return engineLoading;
+ if(!navigator.gpu){dlog('Deep','This browser cannot run the AI brain. Use Chrome or Edge on a laptop, or a recent phone browser.');return null}
+ engineLoading=(async()=>{
+  try{
+   let f16=false;try{const ad=await navigator.gpu.requestAdapter();f16=!!ad&&ad.features.has('shader-f16')}catch(e){}
+   D.st.textContent='Loading AI…';if(say)dlog('Deep','Downloading my AI brain, about 1 GB the first time. After that it loads from your browser and works offline.');
+   const webllm=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm');
+   engine=await webllm.CreateMLCEngine(f16?MODEL_F16:MODEL_F32,{initProgressCallback:p=>{D.st.textContent=`Loading AI ${Math.round((p.progress||0)*100)}%`}});
+   setPref('ai','1');D.st.textContent='Ready';if(say)speak('My AI brain is ready. Ask me anything about your plan.');return engine;
+  }catch(e){engine=null;engineLoading=null;D.st.textContent='Ready';dlog('Deep','I could not load the AI brain on this device. The basic commands still work.');return null}
+ })();
+ return engineLoading;
+}
+async function askAI(raw){
+ let sample=null;
+ if(window.claude&&window.claude.use){try{sample=await window.claude.use('sample')}catch(e){}}
+ if(sample){
+  D.st.textContent='Thinking…';
+  try{const msgs=[{role:'user',content:context()+'\n\nConversation so far:\n'+chatHist.slice(-6).map(x=>x.role+': '+x.content).join('\n')+'\n\nUser: '+raw.slice(0,500)}];const r=await sample(msgs,{modelTier:'quick',cache:false});chatHist.push({role:'user',content:raw},{role:'assistant',content:r.text});return speak(r.text)}
+  catch(e){D.st.textContent='Ready'}
+ }
+ if(!engine&&pref('ai')==='1')await loadEngine(false);
+ if(engine){
+  D.st.textContent='Thinking…';
+  try{
+   const messages=[{role:'system',content:context()},...chatHist.slice(-6),{role:'user',content:raw.slice(0,500)}];
+   const r=await engine.chat.completions.create({messages,temperature:0.6,max_tokens:220});
+   const text=(r.choices[0].message.content||'').replace(/[*#_`]/g,'').trim()||'I have no good answer for that yet.';
+   chatHist.push({role:'user',content:raw},{role:'assistant',content:text});return speak(text);
+  }catch(e){D.st.textContent='Ready'}
+ }
+ if(window.claude&&window.claude.use)return speak(`I couldn't reach my AI just now. Try again in a moment.`);
+ aiButton();
+ return speak(`I can answer questions like that once my AI brain is on. Tap the button below. It's free and runs on your own device.`);
 }
 {
  const open=v=>{D.panel.hidden=!v;D.btn.setAttribute('aria-expanded',v)};
- D.btn.onclick=()=>{const v=D.panel.hidden;open(v);if(v&&!D.log.childElementCount){const t=todoToday();dlog('Deep',`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'All done today.'} Tap "Brief me" and I'll talk you through the day.`)}};
+ D.btn.onclick=()=>{const v=D.panel.hidden;open(v);if(v&&pref('ai')==='1'&&!(window.claude&&window.claude.use))loadEngine(false);if(v&&!D.log.childElementCount){const t=todoToday();dlog('Deep',`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'All done today.'} Tap "Brief me" and I'll talk you through the day.`)}};
  document.getElementById('deepBrief').onclick=()=>speak(briefing());
  document.getElementById('deepStop').onclick=stopVoice;
  document.getElementById('deepForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('deepIn');handle(i.value);i.value=''};
