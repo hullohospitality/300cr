@@ -137,6 +137,18 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 .lead b{font-size:17px}.lead select,.lead input{border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 8px;min-height:40px;font-size:16px}
 .lead .due{color:#c2185b;font-weight:600}
 @media(max-width:700px){.funnel{grid-template-columns:repeat(3,minmax(0,1fr))}.funnel div{border-bottom:2px solid var(--line)}}
+.week{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:140px;margin-top:12px;border-bottom:2px solid var(--line)}
+.week div{background:var(--green);min-height:2px;position:relative}.week div.prev{background:var(--pink)}
+.wlab{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:11px;text-align:center;color:var(--soft)}
+.score{font-size:72px;font-weight:800;line-height:1}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line);margin-top:16px}
+.cmp div{padding:12px;border-right:2px solid var(--line);border-bottom:2px solid var(--line)}.cmp div:nth-child(3n){border-right:0}
+.cmp b{display:block;font-size:22px;font-weight:800}.cmp span{font-size:13px;color:var(--soft)}.up{color:#00a86b}.down{color:#c2185b}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.badge{border:2px solid var(--line);padding:10px;font-size:14px;opacity:.45}.badge.got{opacity:1;background:var(--pink);color:var(--pink-ink)}.badge b{display:block;font-size:15px}
+.lvl{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}.lvl .bar{flex:1 1 120px}.g .up,.g .down{color:#fff;font-weight:600}.lvl b{font-size:20px}.lvl .bar{flex:1;margin:0}
+.idea{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--cell);padding:10px 0}.idea span{flex:1}.idea b{font-size:18px;min-width:28px;text-align:center}
+@media(max-width:700px){.cmp{grid-template-columns:repeat(2,minmax(0,1fr))}.cmp div:nth-child(3n){border-right:2px solid var(--line)}.cmp div:nth-child(2n){border-right:0}.score{font-size:56px}}
 @media(max-width:800px){.hero,.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div{border-bottom:2px solid var(--line)}.phases{grid-template-columns:minmax(0,1fr)}.phases div{border-right:0;border-bottom:2px solid var(--line)}.form{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.bar i,.mini i{transition:width .4s}}
 </style>
@@ -152,12 +164,12 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 <main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
 <div class="deep" id="deep">
  <div class="dpanel" id="deepPanel" hidden>
-  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v6</small></b><span id="deepState">Ready</span></div>
+  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v7</small></b><span id="deepState">Ready</span></div>
   <div class="dlog" id="deepLog" aria-live="polite"></div>
   <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
   <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
   <div class="drow"><select id="deepVoice" aria-label="Deep's voice" style="flex:1;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px"><option value="">Voice: automatic</option></select><select id="deepRate" aria-label="Speed" style="min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px"><option value="0.9">Slower</option><option value="1" selected>Normal</option><option value="1.12">Faster</option></select></div>
-  <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · add restaurant (name) · move (name) to demo · start block 1 · stop timer · motivate me · how much per day · open today · call me (your name) · or ask anything</div>
+  <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · report card · idea: (text) · my level · add restaurant (name) · move (name) to demo · start block 1 · stop timer · motivate me · how much per day · open today · call me (your name) · or ask anything</div>
  </div>
  <button id="deepBtn" aria-expanded="false" aria-controls="deepPanel">Deep</button>
 </div>
@@ -232,10 +244,10 @@ const WEEKLY=[
 const SCHED=[['8:30 AM','Wake, water, 20 min walk or exercise'],['9:00 AM','Check money: yesterday\'s spending, any payments'],['9:15 AM','Deep work block 1 (90 min)'],['10:45 AM','Break and breakfast'],['11:15 AM','Deep work block 2: customers (90 min)'],['12:45 PM','Learn (30 min)'],['1:15 PM','Lunch, rest, get ready'],['3 PM to midnight','Restaurant shift: notice what wastes managers\' time. That\'s product research.'],['1:00 AM','Sleep']];
 const LINES=['Small work done daily beats big work done sometimes.','You don\'t need to feel ready. You need to start the timer.','The restaurant pays the bills. The mornings build the future.','Every restaurant problem you notice tonight is a product idea tomorrow.','Progress is quiet. Keep going anyway.','Ninety minutes. That\'s the whole job before 3 PM.','Your future customers are working the same shifts you are. You understand them.'];
 
-let days={},months={},leads={},db=null,uid=null,mode='local',ready=false;
+let days={},months={},leads={},ideas={},db=null,uid=null,mode='local',ready=false;
 const LS='goal300';
-const loadLocal=()=>{try{const s=JSON.parse(localStorage.getItem(LS)||'{}');days=s.days||{};months=s.months||{};leads=s.leads||{}}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({days,months,leads}))}catch(e){}};
+const loadLocal=()=>{try{const s=JSON.parse(localStorage.getItem(LS)||'{}');days=s.days||{};months=s.months||{};leads=s.leads||{};ideas=s.ideas||{}}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({days,months,leads,ideas}))}catch(e){}};
 const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2200)};
 const writing={},again={};
 function put(path,obj,id){
@@ -243,10 +255,11 @@ function put(path,obj,id){
  if(mode!=='cloud')return;
  if(writing[id]){again[id]=1;return}
  writing[id]=1;
- db.doc(path).set(obj).then(()=>toast('Saved')).catch(()=>toast('Saved on this device only')).finally(()=>{writing[id]=0;if(again[id]){again[id]=0;put(path,id.startsWith('m:')?{...months[id.slice(2)],k:id.slice(2)}:id.startsWith('l:')?{...leads[id.slice(2)],k:id.slice(2)}:{...days[id],k:id},id)}});
+ db.doc(path).set(obj).then(()=>toast('Saved')).catch(()=>toast('Saved on this device only')).finally(()=>{writing[id]=0;if(again[id]){again[id]=0;put(path,id.startsWith('m:')?{...months[id.slice(2)],k:id.slice(2)}:id.startsWith('l:')?{...leads[id.slice(2)],k:id.slice(2)}:id.startsWith('i:')?{...ideas[id.slice(2)],k:id.slice(2)}:{...days[id],k:id},id)}});
 }
 const saveDay=k=>put(`data/users/${uid}/${k}`,{...days[k],k},k);
 const saveLead=k=>{if(!leads[k]){saveLocal();if(mode==='cloud')db.doc(`data/users/${uid}/lists/leads/${k}`).delete().catch(()=>{});return}put(`data/users/${uid}/lists/leads/${k}`,{...leads[k],k},'l:'+k)};
+const saveIdea=k=>{if(!ideas[k]){saveLocal();if(mode==='cloud')db.doc(`data/users/${uid}/lists/ideas/${k}`).delete().catch(()=>{});return}put(`data/users/${uid}/lists/ideas/${k}`,{...ideas[k],k},'i:'+k)};
 const saveMonth=k=>put(`data/users/${uid}/lists/months/${k}`,{...months[k],k},'m:'+k);
 
 const isDone=d=>!!d&&(d.tasks?.r1||(d.min||0)>=90);
@@ -259,7 +272,7 @@ const crore=n=>n==null?'–':n>=1e7?'₹'+(n/1e7).toFixed(2)+' cr':n>=1e5?'₹'+
 
 function coach(k){
  const out=[],t=now(),y=addDays(k,-1),yd=days[y],s=streak(y);
- const debt=latest('debt',k),cust=latest('cust',k),hrs=Math.round(totalMin()/60);
+ const debt=latest('debt',k),cust=Object.keys(leads).length?payingCount():latest('cust',k),hrs=Math.round(totalMin()/60);
  if(k<'2027-01-01')out.push('December is your warm-up. Everything you set up now makes January easier.');
  else if(k<=t&&!isDone(yd)&&y>='2027-01-01')out.push(logged(yd)?'Yesterday was a partial day. Good. Today, finish block 1 first and the rest gets easier.':'Yesterday slipped. One missed day is noise. Two is a habit. Just do block 1 today.');
  if(s>=2)out.push(`${s} days in a row with your 90 minutes done. Protect the streak before your shift.`);
@@ -295,13 +308,15 @@ function home(){
    <div id="aiout"></div>
   </div>
  </div>
- <div class="stats">
+ <div class="box" style="border-top:0"><div class="lvl"><b>Level ${levelOf(xp())}</b><div class="bar" style="color:var(--green)"><i style="width:${Math.min(100,(xp()-xpFor(levelOf(xp())))/(xpFor(levelOf(xp())+1)-xpFor(levelOf(xp())))*100).toFixed(0)}%"></i></div><span style="font-size:14px">${fmt(xp())} XP</span><a href="#report"><button tabindex="-1">${parse(t).getDay()===0?'Sunday report card':'Weekly report'}</button></a></div></div>
+ <div class="stats" style="border-top:2px solid var(--line);margin-top:16px">
   <div><b>${streak(t)}</b><span>day streak</span></div>
   <div><b>${Math.round(totalMin()/60)}</b><span>hours on your goal</span></div>
   <div><b>${latest('debt',t)==null?'£2,000':'£'+fmt(latest('debt',t))}</b><span>card balance left</span></div>
-  <div><b>${fmt(latest('cust',t)??0)}</b><span>paying restaurants</span></div>
+  <div><b>${fmt(Object.keys(leads).length?payingCount():(latest('cust',t)??0))}</b><span>paying restaurants</span></div>
   <div><b>${crore(nw)}</b><span>net worth logged</span></div>
  </div>
+ <section><h2>Milestones</h2><div class="badges">${milestones().map(([,n,d,g])=>`<div class="badge ${g?'got':''}"><b>${esc(n)}</b>${esc(d)}</div>`).join('')}</div></section>
  <section><h2>Five phases to 2045</h2>
   <div class="phases">${PHASES.map((p,i)=>`<div class="${i===pi?'on':''}"><b>${i+1}. ${esc(p.n)}</b>${p.from===p.to?p.from:p.from+' to '+p.to}<br>${esc(p.target)}</div>`).join('')}</div>
  </section>
@@ -510,6 +525,11 @@ async function handle(raw){
  const q=raw.toLowerCase().trim();if(!q)return;dlog('You',raw);
  const k=now(),n=(q.match(/(\d+(?:\.\d+)?)/)||[])[1];let mt;
  if(mt=q.match(/call me ([a-z ]{2,30})/)){const nm=mt[1].trim().replace(/\b\w/g,c=>c.toUpperCase());setPref('name',nm);return speak(`Very well. I'll call you ${nm}.`)}
+ if(awaitingIdea&&!/^(no|nothing|none|skip|not today)\b/.test(q)){awaitingIdea=false;addIdea(raw);if(location.hash==='#pipeline')pipeline();return speak(`Saved to your idea bank. ${Object.keys(ideas).length} ideas so far. Sleep well. Block 1 at nine fifteen.`)}
+ if(awaitingIdea){awaitingIdea=false;return speak('No problem. Sleep well.')}
+ if(mt=raw.match(/^(?:idea|note|save idea|new idea)[:,]?\s+(.{3,})/i)){addIdea(mt[1]);return speak('Idea saved.')}
+ if(/report|how was my week|my week|score/.test(q)){return speak(reportSpeech())}
+ if(/level|xp|milestone/.test(q)){const x=xp(),l=levelOf(x),got=milestones().filter(m=>m[3]).length;return speak(`Level ${l}, ${fmt(x)} experience points. ${xpFor(l+1)-x} more to level ${l+1}. ${got} of ${milestones().length} milestones unlocked.`)}
  if(mt=raw.match(/(?:add|new) (?:restaurant|lead|client)\s+(?:called\s+)?(.{2,60})/i)){addLead(mt[1].replace(/[.?!]+$/,'').trim());if(location.hash==='#pipeline')pipeline();return speak(`Added ${mt[1].replace(/[.?!]+$/,'').trim()}. When will you follow up?`)}
  if(mt=raw.match(/(?:move|mark|set)\s+(.{2,60}?)\s+(?:to|as)\s+(contacted|demo|free trial|trial|paying|lost)/i)){const nm=mt[1].toLowerCase(),st=STAGES.find(x=>x.toLowerCase().includes(mt[2].toLowerCase().replace('trial','trial')))||'Demo';const e=Object.entries(leads).find(([,l])=>l.name.toLowerCase().includes(nm)||nm.includes(l.name.toLowerCase()));if(!e)return speak(`I could not find ${mt[1]} in your restaurants.`);leads[e[0]]={...e[1],stage:st,ts:Date.now()};saveLead(e[0]);syncCust();if(location.hash==='#pipeline')pipeline();return speak(st==='Paying'?`${e[1].name} is paying. Superb. ${payingCount()} paying in total.`:`${e[1].name} moved to ${st}.`)}
  if(/pipeline|how many restaurants|my restaurants|follow ?up/.test(q)){const L=Object.values(leads),due=L.filter(l=>l.due&&l.due<=k&&!['Paying','Lost'].includes(l.stage));return speak(L.length?`${L.length} restaurants in your list. ${payingCount()} paying, ${L.filter(l=>l.stage==='Demo'||l.stage==='Free trial').length} in demo or trial.${due.length?' Follow up today with '+due.map(l=>l.name).join(', ')+'.':''}`:`Your list is empty. Say: add restaurant, then the name.`)}
@@ -633,7 +653,8 @@ function listen(go){
 async function startConvo(){
  setConvo(true);silent=0;
  const t=todoToday();
- await speak(`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'Everything is done today.'} What can I do for you?`);
+ if(lateNight()){awaitingIdea=true;await speak(`${greet()}${who()}. Shift done. Quick one before sleep: what wasted time at the restaurant today?`)}
+ else await speak(`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'Everything is done today.'} What can I do for you?`);
  if(convo&&canListen)listen();
  if(!canListen)document.getElementById('deepIn').focus();
 }
@@ -701,13 +722,97 @@ function pipeline(){
   <div class="drow" style="margin:0"><input data-f="next" value="${esc(l.next||'')}" placeholder="Next step, e.g. show demo" style="flex:1;min-width:0" aria-label="Next step"><input data-f="due" type="date" value="${esc(l.due||'')}" aria-label="Next step date"></div>
   ${l.due&&l.due<=t&&!['Paying','Lost'].includes(l.stage)?'<span class="due">Follow up today</span>':''}
   <input data-f="note" value="${esc(l.note||'')}" placeholder="Notes: owner name, problem, price" aria-label="Notes">
-  <div><button data-del type="button" style="min-height:36px;font-size:14px">Remove</button></div></div>`).join(''):'<p class="note" style="margin-top:14px">No restaurants yet. Add the first one you will talk to this week.</p>'}</div></section>`;
+  <div><button data-del type="button" style="min-height:36px;font-size:14px">Remove</button></div></div>`).join(''):'<p class="note" style="margin-top:14px">No restaurants yet. Add the first one you will talk to this week.</p>'}</div>${ideaHTML()}</section>`;
+ bindIdeas(pipeline);
  document.getElementById('addLead').onsubmit=e=>{e.preventDefault();const i=document.getElementById('leadName');if(i.value.trim()){addLead(i.value.trim());pipeline()}};
  app.querySelectorAll('.lead').forEach(c=>{const id=c.dataset.id;
   c.querySelectorAll('[data-f]').forEach(f=>f.onchange=()=>{leads[id]={...leads[id],[f.dataset.f]:f.value.slice(0,300),ts:Date.now()};saveLead(id);if(f.dataset.f==='stage'){syncCust();if(f.value==='Paying')speak(`${leads[id].name} is now paying. That is ${payingCount()} paying restaurant${payingCount()>1?'s':''}. Well done.`);pipeline()}});
   c.querySelector('[data-del]').onclick=()=>{delete leads[id];saveLead(id);syncCust();pipeline()};
  });
 }
+
+/* ---------- XP, levels, milestones ---------- */
+function xp(){
+ let x=0;for(const d of Object.values(days)){x+=Math.floor((d.min||0)/3);x+=Object.values(d.tasks||{}).filter(Boolean).length*10}
+ const pts={Contacted:5,Demo:15,'Free trial':25,Paying:100,Lost:5};for(const l of Object.values(leads))x+=pts[l.stage]||0;
+ x+=Object.keys(ideas).length*5;if(latest('debt',now())===0)x+=200;return x;
+}
+const levelOf=x=>Math.floor(Math.sqrt(x/50))+1,xpFor=l=>50*(l-1)**2;
+function milestones(){
+ const t=now(),hrs=totalMin()/60,L=Object.values(leads),pay=L.filter(l=>l.stage==='Paying').length,maxStreak=(()=>{let b=0;for(const k in days)if(isDone(days[k]))b=Math.max(b,streak(k));return b})();
+ return [
+  ['first','First block done','Do your first 90 minutes',Object.values(days).some(isDone)],
+  ['s7','7-day streak','90 minutes, 7 days running',maxStreak>=7],
+  ['s30','30-day streak','A month without missing',maxStreak>=30],
+  ['h50','50 hours','Invested in your future',hrs>=50],
+  ['h200','200 hours','Serious builder',hrs>=200],
+  ['card','Card cleared','£0 on the credit card',latest('debt',t)===0],
+  ['lead1','First conversation','First restaurant added',L.length>=1],
+  ['lead10','10 conversations','Ten restaurants talked to',L.length>=10],
+  ['demo','First demo','Showed the product',L.some(l=>['Demo','Free trial','Paying'].includes(l.stage))],
+  ['pay1','First paying customer','Someone pays you',pay>=1],
+  ['pay5','5 paying','2027 target hit',pay>=5],
+  ['idea10','10 ideas','Idea bank growing',Object.keys(ideas).length>=10]
+ ];
+}
+function checkMilestones(){
+ let seen={};try{seen=JSON.parse(localStorage.getItem('goal300_ms')||'{}')}catch(e){}
+ const first=!localStorage.getItem('goal300_ms');let news=[];
+ for(const [id,name,,got] of milestones())if(got&&!seen[id]){seen[id]=1;news.push(name)}
+ try{localStorage.setItem('goal300_ms',JSON.stringify(seen))}catch(e){}
+ if(news.length&&!first){toast('Milestone: '+news.join(', '));speak(`Milestone unlocked: ${news.join(', ')}. Level ${levelOf(xp())}. Keep going.`)}
+}
+/* ---------- weekly report card ---------- */
+function weekStats(endK){
+ let min=0,done=0,tasks=0,saved=0,ticks=0;for(let i=0;i<7;i++){const d=days[addDays(endK,-i)];if(!d)continue;min+=d.min||0;if(isDone(d))done++;ticks+=Object.values(d.tasks||{}).filter(Boolean).length;saved+=d.saved||0}
+ const tasksPct=Math.round(ticks/35*100),score=Math.min(100,Math.round(done/7*60+Math.min(100,tasksPct)*0.4));
+ return {min,done,tasksPct:Math.min(100,tasksPct),saved,score};
+}
+function report(){
+ crumbs([['','Home'],['report','Weekly report']]);
+ const t=now(),a=weekStats(t),b=weekStats(addDays(t,-7));
+ const L=Object.values(leads),newL=L.filter(l=>(l.created||'')>addDays(t,-7)).length;
+ const d0=latest('debt',addDays(t,-7)),d1=latest('debt',t);
+ const arrow=(x,y,unit='')=>x===y?'<span>same as last week</span>':`<span class="${x>y?'up':'down'}">${x>y?'up':'down'} from ${y}${unit}</span>`;
+ const bars=[];let mx=90;for(let i=13;i>=0;i--){const k=addDays(t,-i);mx=Math.max(mx,days[k]?.min||0)}
+ for(let i=13;i>=0;i--){const k=addDays(t,-i),m=days[k]?.min||0;bars.push(`<div class="${i>=7?'prev':''}" style="height:${Math.max(1,m/mx*100)}%" title="${k}: ${m} min"></div>`)}
+ const labs=[];for(let i=13;i>=0;i--)labs.push(`<span>${DN[parse(addDays(t,-i)).getDay()].slice(0,2)}</span>`);
+ let fix='Keep the streak alive and add one new restaurant conversation.';
+ if(a.done<5)fix=`Only ${a.done} of 7 days hit 90 minutes. Start block 1 before anything else, even your phone.`;
+ else if(newL<2&&L.filter(l=>l.stage==='Paying').length<5)fix=`Only ${newL} new restaurant conversation${newL===1?'':'s'}. Message three this week.`;
+ else if(a.tasksPct<60)fix='Daily tasks are slipping. Do the learning and note tasks right after block 2.';
+ window.__fix=fix;
+ app.innerHTML=`<section><h1>Weekly report</h1><p class="coach">The 7 days to ${parse(t).getDate()} ${MN[parse(t).getMonth()]}.</p>
+ <div class="hero" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)"><div class="g"><div class="sub">Score</div><div class="score">${a.score}</div><div class="sub">${arrow(a.score,b.score)}</div></div>
+ <div class="p"><h3>Fix this next week</h3><p class="coach" style="margin-top:8px">${esc(fix)}</p><div class="row">${'<button id="sayReport">Read it to me</button>'}</div></div></div>
+ <div class="cmp">
+  <div><b>${Math.round(a.min/60*10)/10} h</b>${arrow(Math.round(a.min/6)/10,Math.round(b.min/6)/10,' h')}<br><span>hours on goal</span></div>
+  <div><b>${a.done}/7</b>${arrow(a.done,b.done)}<br><span>days with 90 min</span></div>
+  <div><b>${a.tasksPct}%</b>${arrow(a.tasksPct,b.tasksPct,'%')}<br><span>daily tasks done</span></div>
+  <div><b>${fmt(a.saved)}</b>${arrow(a.saved,b.saved)}<br><span>money saved</span></div>
+  <div><b>${d1==null?'–':'£'+fmt(d1)}</b><span>${d0!=null&&d1!=null&&d1<d0?`<span class="up">£${fmt(d0-d1)} paid off</span>`:'card balance'}</span></div>
+  <div><b>${newL}</b><span>new restaurants</span></div>
+ </div>
+ <h2 style="margin-top:28px">Minutes per day, last 14 days</h2>
+ <div class="week" role="img" aria-label="Minutes per day for the last 14 days">${bars.join('')}</div><div class="wlab">${labs.join('')}</div>
+ <div class="legend"><span><i style="background:var(--pink)"></i>last week</span><span><i style="background:var(--green)"></i>this week</span></div>
+ </section>`;
+ document.getElementById('sayReport').onclick=()=>speak(reportSpeech());
+}
+function reportSpeech(){const t=now(),a=weekStats(t),b=weekStats(addDays(t,-7));const f=window.__fix||'';return `Your score this week is ${a.score}, ${a.score>=b.score?'up':'down'} from ${b.score}. ${Math.round(a.min/6)/10} hours, and ${a.done} of 7 days hit ninety minutes. ${f}`}
+/* ---------- idea bank ---------- */
+function addIdea(text){const tx=String(text).trim().slice(0,240);if(!tx)return;const low=tx.toLowerCase();const e=Object.entries(ideas).find(([,v])=>v.text.toLowerCase()===low);if(e){ideas[e[0]]={...e[1],count:(e[1].count||1)+1,ts:Date.now()};saveIdea(e[0]);return}const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);ideas[id]={text:tx,count:1,day:now(),ts:Date.now()};saveIdea(id)}
+function ideaHTML(){const L=Object.entries(ideas).sort((a,b)=>(b[1].count||1)-(a[1].count||1)||(b[1].ts||0)-(a[1].ts||0));
+ return `<h2 style="margin-top:28px">Idea bank</h2><p class="coach">Problems you noticed at work. The ones that come up most are your best product ideas.</p>
+ <form id="addIdea" class="drow"><input id="ideaTxt" placeholder="What wasted time at work today?" aria-label="New idea" style="flex:1;min-width:0"><button class="main">Save</button></form>
+ <div>${L.length?L.map(([id,v])=>`<div class="idea" data-id="${esc(id)}"><b>${v.count||1}×</b><span>${esc(v.text)}</span><button data-plus type="button" style="min-height:36px" aria-label="Seen again">+1</button><button data-x type="button" style="min-height:36px" aria-label="Remove">✕</button></div>`).join(''):'<p class="note">No ideas yet. After your shift, Deep will ask you.</p>'}</div>`}
+function bindIdeas(rerender){
+ const f=document.getElementById('addIdea');if(!f)return;
+ f.onsubmit=e=>{e.preventDefault();addIdea(document.getElementById('ideaTxt').value);rerender()};
+ app.querySelectorAll('.idea').forEach(r=>{const id=r.dataset.id;r.querySelector('[data-plus]').onclick=()=>{ideas[id]={...ideas[id],count:(ideas[id].count||1)+1,ts:Date.now()};saveIdea(id);rerender()};r.querySelector('[data-x]').onclick=()=>{delete ideas[id];saveIdea(id);rerender()}});
+}
+let awaitingIdea=false;
+const lateNight=()=>{const h=new Date().getHours();return h>=23||h<4};
 
 /* ---------- focus timer ---------- */
 const TNAME={r1:'Deep work block 1',r2:'Block 2: customers',r3:'Learning'},TLEN={r1:90,r2:90,r3:30};
@@ -742,8 +847,9 @@ function route(){
  if(!ready)return;
  const h=location.hash.slice(1);let mt;
  window.scrollTo(0,0);
- document.querySelectorAll('.tabbar [data-tab]').forEach(a=>a.classList.toggle('on',a.dataset.tab===(h===''||h==='deep'||h==='brief'?'home':h==='today'||h.startsWith('d')?'today':h==='pipeline'?'pipeline':'plan')));
+ document.querySelectorAll('.tabbar [data-tab]').forEach(a=>a.classList.toggle('on',a.dataset.tab===(h===''||h==='deep'||h==='brief'?'home':h==='today'||h.startsWith('d')?'today':h==='pipeline'?'pipeline':h==='report'?'home':'plan')));
  if(h==='pipeline')return pipeline();
+ if(h==='report')return report();
  if(h==='plan')return year(Math.max(2026,+now().slice(0,4)));
  if(h==='deep'||h==='brief'){home();window.__siri&&window.__siri();return}
  if(h==='today')return day(now());
@@ -753,6 +859,7 @@ function route(){
  home();
 }
 addEventListener('hashchange',route);
+setInterval(()=>{if(ready)checkMilestones()},4000);
 
 async function start(){
  loadLocal();
@@ -761,7 +868,7 @@ async function start(){
   if(cl&&cl.use){
    const timeout=new Promise(r=>setTimeout(()=>r(null),10000));
    const got=await Promise.race([(async()=>{const d=await cl.use('db'),u=await cl.use('user');if(!d||!u)return null;const id=await u.id();if(!id)return null;
-     const [ds,ms]=await Promise.all([d.collection('data/users/'+id).get(),d.collection('data/users/'+id+'/lists/months').get()]);let ls=null;try{ls=await d.collection('data/users/'+id+'/lists/leads').get()}catch(e){}return {d,id,ds,ms,ls}})(),timeout]);
+     const [ds,ms]=await Promise.all([d.collection('data/users/'+id).get(),d.collection('data/users/'+id+'/lists/months').get()]);let ls=null,is=null;try{ls=await d.collection('data/users/'+id+'/lists/leads').get()}catch(e){}try{is=await d.collection('data/users/'+id+'/lists/ideas').get()}catch(e){}return {d,id,ds,ms,ls,is}})(),timeout]);
    if(got){
     db=got.d;uid=got.id;mode='cloud';
     const cd={},cm={};
@@ -771,7 +878,9 @@ async function start(){
     for(const k in months)if(!cm[k])cm[k]=months[k];
     const cl2={};if(got.ls)got.ls.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)cl2[k]={...v}});
     for(const k in leads)if(!cl2[k]||(leads[k].ts||0)>(cl2[k].ts||0)){cl2[k]=leads[k];db.doc(`data/users/${uid}/lists/leads/${k}`).set({...leads[k],k}).catch(()=>{})}
-    days=cd;months=cm;leads=cl2;saveLocal();
+    const ci={};if(got.is)got.is.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)ci[k]={...v}});
+    for(const k in ideas)if(!ci[k]){ci[k]=ideas[k];db.doc(`data/users/${uid}/lists/ideas/${k}`).set({...ideas[k],k}).catch(()=>{})}
+    days=cd;months=cm;leads=cl2;ideas=ci;saveLocal();
    }
   }
  }catch(e){mode='local'}
