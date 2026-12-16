@@ -1,0 +1,14 @@
+{
+  "name": "300 crore by 2045",
+  "short_name": "300 Crore",
+  "description": "Roadmap, daily tasks and Deep, your voice assistant.",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#00a86b",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

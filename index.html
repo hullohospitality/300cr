@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>300 crore by 2045</title>
 <meta name="claude:search" content="A personal goal tracker that breaks a 19-year money goal into yearly phases, monthly focus and daily tasks. You open a year, pick a month, pick a date, tick off that day's tasks and log hours, savings and progress. It reads earlier days to show streaks and encouraging coach messages. Looks like a bold green and pink medicine-box style planner, similar to a habit tracker or life roadmap.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00a86b">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="300 Crore">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -454,10 +462,10 @@ async function loadEngine(say){
    let f16=false;try{const ad=await navigator.gpu.requestAdapter();f16=!!ad&&ad.features.has('shader-f16')}catch(e){}
    D.st.textContent='Loading AI…';
    const webllm=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm');
-   const tries=f16?(pref('model')===SMALL16?[SMALL16]:[BIG,SMALL16]):[SMALL32];
+   const phone=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);const tries=phone?['Llama-3.2-1B-Instruct-q4f16_1-MLC',SMALL32]:f16?(pref('model')===SMALL16?[SMALL16]:[BIG,SMALL16]):[SMALL32];
    for(const id of tries){
     try{
-     if(say)dlog('Deep',id===BIG?'Downloading my AI brain, Llama 3.1 8B. It is about 4.5 GB the first time, so give it a few minutes. After that it loads from your browser and works offline.':'Loading a lighter brain, Llama 3.2 3B, about 1.8 GB the first time.');
+     if(say)dlog('Deep',id.includes('1B')?'Loading my phone-sized brain, Llama 3.2 1B, about 0.9 GB the first time. Use Wi-Fi.':id===BIG?'Downloading my AI brain, Llama 3.1 8B. It is about 4.5 GB the first time, so give it a few minutes. After that it loads from your browser and works offline.':'Loading a lighter brain, Llama 3.2 3B, about 1.8 GB the first time.');
      engine=await webllm.CreateMLCEngine(id,{initProgressCallback:p=>{D.st.textContent=`Loading AI ${Math.round((p.progress||0)*100)}%`}});
      modelName=id;setPref('model',id);break;
     }catch(err){engine=null;if(id===BIG&&say)dlog('Deep','This Mac does not have enough memory for the big brain. Switching to the lighter one.')}
@@ -570,5 +578,6 @@ async function start(){
 start();
 }
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>
