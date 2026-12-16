@@ -90,7 +90,7 @@ section>h2{margin-bottom:12px}
 .dh span{font-size:13px;color:var(--soft)}
 .dlog{max-height:260px;overflow-y:auto;margin:10px 0;font-size:15px}
 .dlog p{margin:0 0 8px}.dlog b{font-weight:800}
-.drow{display:flex;gap:8px;margin-top:8px}.drow input{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;min-height:44px}
+.drow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.drow button{white-space:nowrap;padding:8px 12px}.drow input{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;min-height:44px}
 .dhelp{font-size:13px;color:var(--soft);margin-top:8px}
 @media(max-width:800px){.hero,.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div{border-bottom:2px solid var(--line)}.phases{grid-template-columns:minmax(0,1fr)}.phases div{border-right:0;border-bottom:2px solid var(--line)}.form{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.bar i,.mini i{transition:width .4s}}
@@ -360,10 +360,14 @@ async function speak(text){
   if(tts===null){tts=false;if(window.claude&&window.claude.use){try{tts=(await window.claude.use('tts'))||false}catch(e){tts=false}}}
   if(tts){await tts.speak(text.slice(0,2000),{language:'en',voice:'rounded',rate:0.95});setTalk(false);return}
  }catch(e){if(e&&e.code!=='not_granted'){setTalk(false);return}tts=false}
- try{
-  const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
-  u.onend=u.onerror=()=>setTalk(false);speechSynthesis.cancel();speechSynthesis.speak(u);
- }catch(e){setTalk(false)}
+ return new Promise(res=>{
+  try{
+   const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
+   const done=()=>{clearTimeout(guard);setTalk(false);res()};
+   const guard=setTimeout(done,Math.max(4000,text.length*90));
+   u.onend=u.onerror=done;speechSynthesis.cancel();speechSynthesis.speak(u);
+  }catch(e){setTalk(false);res()}
+ });
 }
 const greet=()=>{const h=new Date().getHours();return h<5?'Working late':h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
 const who=()=>pref('name')?', '+pref('name'):'';
@@ -467,21 +471,40 @@ async function askAI(raw){
  aiButton();
  return speak(`I can answer questions like that once my AI brain is on. Tap the button below. It's free and runs on your own device.`);
 }
+/* ---------- conversation mode ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const inClaude=!!(window.claude&&window.claude.use);
+const canListen=!!SR&&!inClaude;
+let convo=false,rec=null,silent=0;
+const micBtn=document.getElementById('deepMic');
+function setConvo(on){convo=on;micBtn.textContent=on?'End conversation':'Start conversation';if(!on){try{rec&&rec.abort()}catch(e){}rec=null;if(!talking)D.st.textContent='Ready'}}
+function listen(){
+ if(!convo||!canListen||rec)return;
+ let got=false;rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.maxAlternatives=1;D.st.textContent='Listening…';
+ rec.onresult=async e=>{got=true;silent=0;const t=e.results[0][0].transcript;rec=null;
+  if(/^(stop|bye|goodbye|good bye|that'?s all|end( conversation)?|thank you,? that'?s all|go to sleep)\b/i.test(t.trim())){dlog('You',t);setConvo(false);await speak('Very well. I am here whenever you need me.');return}
+  await handle(t);if(convo)listen()};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setConvo(false);dlog('Deep','I need the microphone for conversation. Allow it in the browser, or type below.')}};
+ rec.onend=()=>{if(got)return;rec=null;if(!convo)return;silent++;if(silent>=3){setConvo(false);speak('I will wait quietly. Tap me when you need me.');return}listen()};
+ try{rec.start()}catch(e){rec=null}
+}
+async function startConvo(){
+ setConvo(true);silent=0;
+ const t=todoToday();
+ await speak(`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'Everything is done today.'} What can I do for you?`);
+ if(convo&&canListen)listen();
+ if(!canListen)document.getElementById('deepIn').focus();
+}
 {
  const open=v=>{D.panel.hidden=!v;D.btn.setAttribute('aria-expanded',v)};
- D.btn.onclick=()=>{const v=D.panel.hidden;open(v);if(v&&pref('ai')==='1'&&!(window.claude&&window.claude.use))loadEngine(false);if(v&&!D.log.childElementCount){const t=todoToday();dlog('Deep',`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'All done today.'} Tap "Brief me" and I'll talk you through the day.`)}};
- document.getElementById('deepBrief').onclick=()=>speak(briefing());
- document.getElementById('deepStop').onclick=stopVoice;
- document.getElementById('deepForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('deepIn');handle(i.value);i.value=''};
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('deepMic');
- if(SR&&!(window.claude&&window.claude.use)){
-  mic.hidden=false;let rec=null;
-  mic.onclick=()=>{if(rec){rec.stop();return}stopVoice();rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.maxAlternatives=1;D.st.textContent='Listening…';mic.textContent='Listening…';
-   rec.onresult=e=>handle(e.results[0][0].transcript);
-   rec.onerror=e=>{if(e.error==='not-allowed')toast('Allow the microphone to talk to Deep')};
-   rec.onend=()=>{rec=null;mic.textContent='Tap to talk';if(!talking)D.st.textContent='Ready'};
-   try{rec.start()}catch(e){rec=null;mic.textContent='Tap to talk'}};
- }
+ D.btn.onclick=()=>{
+  if(D.panel.hidden){open(true);if(pref('ai')==='1'&&!inClaude)loadEngine(false);startConvo()}
+  else{setConvo(false);stopVoice();open(false)}
+ };
+ document.getElementById('deepBrief').onclick=async()=>{try{rec&&rec.abort()}catch(e){}rec=null;await speak(briefing());if(convo)listen()};
+ document.getElementById('deepStop').onclick=()=>{stopVoice();setConvo(false)};
+ document.getElementById('deepForm').onsubmit=async e=>{e.preventDefault();const i=document.getElementById('deepIn');const v=i.value;i.value='';try{rec&&rec.abort()}catch(x){}rec=null;await handle(v);if(convo)listen()};
+ if(canListen){micBtn.hidden=false;micBtn.textContent='Start conversation';micBtn.onclick=()=>{if(convo){setConvo(false);stopVoice()}else{stopVoice();startConvo()}}}
  try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 }
 
