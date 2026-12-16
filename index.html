@@ -138,10 +138,11 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 <main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
 <div class="deep" id="deep">
  <div class="dpanel" id="deepPanel" hidden>
-  <div class="dh"><b>Deep</b><span id="deepState">Ready</span></div>
+  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v4</small></b><span id="deepState">Ready</span></div>
   <div class="dlog" id="deepLog" aria-live="polite"></div>
   <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
   <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
+  <div class="drow"><select id="deepVoice" aria-label="Deep's voice" style="flex:1;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px"><option value="">Voice: automatic</option></select><select id="deepRate" aria-label="Speed" style="min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px"><option value="0.9">Slower</option><option value="1" selected>Normal</option><option value="1.12">Faster</option></select></div>
   <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · motivate me · how much per day · open today · call me (your name) · or ask anything</div>
  </div>
  <button id="deepBtn" aria-expanded="false" aria-controls="deepPanel">Deep</button>
@@ -392,6 +393,7 @@ function dlog(who,text){const p=document.createElement('p');const b=document.cre
 function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textContent=on?'Speaking…':'Ready'}
 function pickVoice(){try{
  const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
+ const want=pref('voice');if(want){const w=vs.find(v=>v.voiceURI===want);if(w)return w}
  const score=v=>{let n=0;const nm=v.name;
   if(/Premium/i.test(nm))n+=60;if(/Enhanced/i.test(nm))n+=50;if(/Natural|Neural/i.test(nm))n+=45;
   if(/Daniel|Arthur|Oliver|George|Ryan|Jamie|Serena|Kate|Stephanie|Thomas/i.test(nm))n+=20;
@@ -415,7 +417,7 @@ async function speak(text){
  const ss=window.speechSynthesis;if(!ss){setTalk(false);return}
  if(!ss.getVoices().length)await new Promise(r=>{const t=setTimeout(r,1200);ss.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
  const once=()=>new Promise(res=>{
-  const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=1.02;u.pitch=1;u.volume=1;
+  const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=+(pref('rate')||1);u.pitch=1;u.volume=1;
   let started=false,fin=false;
   const keep=/Chrome/.test(navigator.userAgent)&&!/iPhone|iPad|Android/.test(navigator.userAgent)&&v&&v.localService===false?setInterval(()=>{try{if(ss.speaking&&!ss.paused){ss.pause();ss.resume()}}catch(e){}},10000):0;
   const done=ok=>{if(fin)return;fin=true;clearInterval(keep);clearTimeout(guard);clearTimeout(startGuard);res(ok)};
@@ -584,6 +586,17 @@ async function startConvo(){
  document.getElementById('deepForm').onsubmit=async e=>{e.preventDefault();const i=document.getElementById('deepIn');const v=i.value;i.value='';try{rec&&rec.abort()}catch(x){}rec=null;await handle(v);if(convo)listen()};
  if(canListen){micBtn.hidden=false;micBtn.textContent='Start conversation';micBtn.onclick=()=>{if(convo){setConvo(false);stopVoice()}else{stopVoice();startConvo()}}}
  try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+}
+
+{
+ const sel=document.getElementById('deepVoice'),rate=document.getElementById('deepRate');
+ rate.value=pref('rate')||'1';
+ const fill=()=>{let vs=[];try{vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){}
+  if(!vs.length)return;const cur=pref('voice')||'';sel.innerHTML='<option value="">Voice: automatic</option>';
+  vs.sort((a,b)=>a.name.localeCompare(b.name)).forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=`${v.name} (${v.lang})${/enhanced|premium/i.test(v.voiceURI+v.name)?' ★':''}`;if(v.voiceURI===cur)o.selected=true;sel.append(o)})};
+ fill();try{speechSynthesis.addEventListener('voiceschanged',fill)}catch(e){}setTimeout(fill,1500);
+ sel.onchange=()=>{setPref('voice',sel.value);stopVoice();speak('Hello. This is how I sound now.')};
+ rate.onchange=()=>{setPref('rate',rate.value);stopVoice();speak('This is my new speed.')};
 }
 
 /* ---------- iPhone app, install and Siri ---------- */
