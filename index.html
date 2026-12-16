@@ -430,11 +430,11 @@ async function handle(raw){
 }
 /* ---------- Deep's AI brain ---------- */
 let engine=null,engineLoading=null;const chatHist=[];
-const MODEL_F16='Qwen2.5-1.5B-Instruct-q4f16_1-MLC',MODEL_F32='Qwen2.5-1.5B-Instruct-q4f32_1-MLC';
+const BIG='Llama-3.1-8B-Instruct-q4f16_1-MLC',SMALL16='Llama-3.2-3B-Instruct-q4f16_1-MLC',SMALL32='Llama-3.2-3B-Instruct-q4f32_1-MLC';let modelName='';
 function context(){
  const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),pi=Math.max(0,phaseOf(y)),left=Math.ceil((END-d)/864e5);
  const recent=[];for(let i=1;i<=7;i++){const kk=addDays(k,-i),o=days[kk];recent.push(`${kk}: ${o?(o.min||0)+' min, '+Object.values(o.tasks||{}).filter(Boolean).length+' tasks done'+(o.note?', note: '+String(o.note).slice(0,100):''):'nothing logged'}`)}
- return `You are Deep, a calm, polite, butler-like personal assistant inside a goal-tracker website. Speak in plain spoken English, 1 to 4 short sentences, no lists, no markdown, no emoji. Be warm, direct and practical. Never invent facts about the user; use only the data below. If asked to do maths, do it carefully and give rounded numbers.
+ return `You are Deep, a calm, polite, butler-like personal assistant inside a goal-tracker website. Reply in natural, fluent, grammatically correct British English, as it would be spoken aloud: 1 to 4 short sentences, no lists, no markdown, no emoji, no filler. Be warm, direct and practical. Never invent facts about the user; use only the data below. If asked to do maths, do it carefully and give rounded numbers.
 User situation: works in a restaurant 3 PM to midnight every day, uses mornings to build small AI tools for restaurants, moving to Portugal in 2027, has a credit card debt being paid off, wants to buy a 35 lakh rupee home, and wants 300 crore rupees net worth by 31 Dec 2045.
 Today: ${DN[d.getDay()]} ${k}. Days left to goal: ${left}. Phase ${pi+1} ${PHASES[pi].n}, target: ${PHASES[pi].target}. This month's focus: ${pl.f}. Month tasks: ${pl.t.join('; ')}.
 Streak: ${streak(k)} days. Total hours on goal: ${Math.round(totalMin()/60)}. Card balance: ${latest('debt',k)??2000} GBP. Paying restaurants: ${latest('cust',k)??0}. Net worth logged: ${latest('nw',k)??'not logged'} INR.
@@ -443,7 +443,7 @@ Last 7 days: ${recent.join(' | ')}`;
 }
 function aiButton(){
  if(document.getElementById('deepAI'))return;
- const b=document.createElement('button');b.id='deepAI';b.className='main';b.textContent="Turn on Deep's AI brain";b.style.marginTop='8px';b.style.width='100%';
+ const b=document.createElement('button');b.id='deepAI';b.className='main';b.textContent="Turn on Deep's AI brain (free)";b.style.marginTop='8px';b.style.width='100%';
  b.onclick=()=>{b.remove();loadEngine(true)};D.log.after(b);
 }
 async function loadEngine(say){
@@ -452,9 +452,17 @@ async function loadEngine(say){
  engineLoading=(async()=>{
   try{
    let f16=false;try{const ad=await navigator.gpu.requestAdapter();f16=!!ad&&ad.features.has('shader-f16')}catch(e){}
-   D.st.textContent='Loading AI…';if(say)dlog('Deep','Downloading my AI brain, about 1 GB the first time. After that it loads from your browser and works offline.');
+   D.st.textContent='Loading AI…';
    const webllm=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm');
-   engine=await webllm.CreateMLCEngine(f16?MODEL_F16:MODEL_F32,{initProgressCallback:p=>{D.st.textContent=`Loading AI ${Math.round((p.progress||0)*100)}%`}});
+   const tries=f16?(pref('model')===SMALL16?[SMALL16]:[BIG,SMALL16]):[SMALL32];
+   for(const id of tries){
+    try{
+     if(say)dlog('Deep',id===BIG?'Downloading my AI brain, Llama 3.1 8B. It is about 4.5 GB the first time, so give it a few minutes. After that it loads from your browser and works offline.':'Loading a lighter brain, Llama 3.2 3B, about 1.8 GB the first time.');
+     engine=await webllm.CreateMLCEngine(id,{initProgressCallback:p=>{D.st.textContent=`Loading AI ${Math.round((p.progress||0)*100)}%`}});
+     modelName=id;setPref('model',id);break;
+    }catch(err){engine=null;if(id===BIG&&say)dlog('Deep','This Mac does not have enough memory for the big brain. Switching to the lighter one.')}
+   }
+   if(!engine)throw new Error('no model');
    setPref('ai','1');D.st.textContent='Ready';if(say)speak('My AI brain is ready. Ask me anything about your plan.');return engine;
   }catch(e){engine=null;engineLoading=null;D.st.textContent='Ready';dlog('Deep','I could not load the AI brain on this device. The basic commands still work.');return null}
  })();
