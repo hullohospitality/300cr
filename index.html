@@ -345,7 +345,7 @@ async function pep(){
 
 
 /* ---------- Deep, the voice assistant ---------- */
-let tts=null,talking=false;
+let tts=null,talking=false,lastSaid='',curUtt=null;
 const D={log:document.getElementById('deepLog'),st:document.getElementById('deepState'),btn:document.getElementById('deepBtn'),panel:document.getElementById('deepPanel')};
 const pref=k=>{try{return localStorage.getItem('deep_'+k)}catch(e){return null}};
 const setPref=(k,v)=>{try{localStorage.setItem('deep_'+k,v)}catch(e){}};
@@ -355,6 +355,7 @@ function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.t
 function stopVoice(){setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 async function speak(text){
  text=String(text).replace(/(\d) cr\b/g,'$1 crore');
+ lastSaid=text;
  dlog('Deep',text);setTalk(true);
  try{
   if(tts===null){tts=false;if(window.claude&&window.claude.use){try{tts=(await window.claude.use('tts'))||false}catch(e){tts=false}}}
@@ -362,10 +363,10 @@ async function speak(text){
  }catch(e){if(e&&e.code!=='not_granted'){setTalk(false);return}tts=false}
  return new Promise(res=>{
   try{
-   const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
+   const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
    const done=()=>{clearTimeout(guard);setTalk(false);res()};
    const guard=setTimeout(done,Math.max(4000,text.length*90));
-   u.onend=u.onerror=done;speechSynthesis.cancel();speechSynthesis.speak(u);
+   u.onend=u.onerror=()=>{const w=()=>{try{if(speechSynthesis.speaking)return setTimeout(w,200)}catch(e){}done()};w()};speechSynthesis.cancel();speechSynthesis.speak(u);
   }catch(e){setTalk(false);res()}
  });
 }
@@ -478,14 +479,19 @@ const canListen=!!SR&&!inClaude;
 let convo=false,rec=null,silent=0;
 const micBtn=document.getElementById('deepMic');
 function setConvo(on){convo=on;micBtn.textContent=on?'End conversation':'Start conversation';if(!on){try{rec&&rec.abort()}catch(e){}rec=null;if(!talking)D.st.textContent='Ready'}}
+const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+function isEcho(t){const a=words(t);if(!a.length)return true;const b=new Set(words(lastSaid));const hit=a.filter(w=>b.has(w)).length;return a.length>=3&&hit/a.length>=0.6}
+const busySpeaking=()=>{try{return talking||speechSynthesis.speaking}catch(e){return talking}};
 function listen(){
  if(!convo||!canListen||rec)return;
- let got=false;rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.maxAlternatives=1;D.st.textContent='Listening…';
- rec.onresult=async e=>{got=true;silent=0;const t=e.results[0][0].transcript;rec=null;
+ if(busySpeaking())return setTimeout(listen,300);
+ if(!listen.armed){listen.armed=true;return setTimeout(()=>{listen.armed=false;listen()},700)}
+ let got=false,echo=false;rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.maxAlternatives=1;D.st.textContent='Listening…';
+ rec.onresult=async e=>{const t=e.results[0][0].transcript;if(busySpeaking()||isEcho(t)){echo=true;return}got=true;silent=0;rec=null;
   if(/^(stop|bye|goodbye|good bye|that'?s all|end( conversation)?|thank you,? that'?s all|go to sleep)\b/i.test(t.trim())){dlog('You',t);setConvo(false);await speak('Very well. I am here whenever you need me.');return}
   await handle(t);if(convo)listen()};
  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setConvo(false);dlog('Deep','I need the microphone for conversation. Allow it in the browser, or type below.')}};
- rec.onend=()=>{if(got)return;rec=null;if(!convo)return;silent++;if(silent>=3){setConvo(false);speak('I will wait quietly. Tap me when you need me.');return}listen()};
+ rec.onend=()=>{if(got)return;rec=null;if(!convo)return;if(!echo)silent++;if(silent>=3){setConvo(false);speak('I will wait quietly. Tap me when you need me.');return}listen()};
  try{rec.start()}catch(e){rec=null}
 }
 async function startConvo(){
