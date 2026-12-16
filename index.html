@@ -138,7 +138,7 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 <main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
 <div class="deep" id="deep">
  <div class="dpanel" id="deepPanel" hidden>
-  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v4</small></b><span id="deepState">Ready</span></div>
+  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v5</small></b><span id="deepState">Ready</span></div>
   <div class="dlog" id="deepLog" aria-live="polite"></div>
   <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
   <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
@@ -393,7 +393,7 @@ function dlog(who,text){const p=document.createElement('p');const b=document.cre
 function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textContent=on?'Speaking…':'Ready'}
 function pickVoice(){try{
  const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
- const want=pref('voice');if(want){const w=vs.find(v=>v.voiceURI===want);if(w)return w}
+ const want=pref('voice');if(want&&!want.startsWith('k:')){const w=vs.find(v=>v.voiceURI===want);if(w)return w}
  const score=v=>{let n=0;const nm=v.name;
   if(/Premium/i.test(nm))n+=60;if(/Enhanced/i.test(nm))n+=50;if(/Natural|Neural/i.test(nm))n+=45;
   if(/Daniel|Arthur|Oliver|George|Ryan|Jamie|Serena|Kate|Stephanie|Thomas/i.test(nm))n+=20;
@@ -404,7 +404,44 @@ function pickVoice(){try{
  return vs.slice().sort((a,b)=>score(b)-score(a))[0];
 }catch(e){return null}}
 let speakGen=0;
-function stopVoice(){speakGen++;setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function stopVoice(){speakGen++;setTalk(false);try{player.pause()}catch(e){}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- natural AI voice (Kokoro, free, runs on the device) ---------- */
+const KVOICES=[['k:bm_george','George, British man'],['k:bm_lewis','Lewis, British man'],['k:bm_daniel','Daniel, British man'],['k:bm_fable','Fable, British man'],['k:bf_emma','Emma, British woman'],['k:bf_isabella','Isabella, British woman'],['k:am_michael','Michael, American man'],['k:af_heart','Heart, American woman']];
+const kOK=!(window.claude&&window.claude.use);
+let kk=null,kkLoading=null,kkFailed=false;
+const player=new Audio();player.preload='auto';
+const voiceChoice=()=>pref('voice')||(kOK?'k:bm_george':'');
+function kokoroLoad(){
+ if(kk||kkFailed||!kOK)return Promise.resolve(kk);if(kkLoading)return kkLoading;
+ kkLoading=(async()=>{
+  try{
+   const {KokoroTTS}=await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');
+   kk=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p&&p.status==='progress'&&/onnx/.test(p.file||'')&&!talking)D.st.textContent=`Loading voice ${Math.round(p.progress||0)}%`}});
+   if(!talking)D.st.textContent='Ready';return kk;
+  }catch(e){kkFailed=true;kkLoading=null;if(!talking)D.st.textContent='Ready';return null}
+ })();
+ return kkLoading;
+}
+{
+ let unlocked=false;
+ const unlock=()=>{if(unlocked)return;unlocked=true;try{const n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);player.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));player.play().catch(()=>{})}catch(e){}};
+ document.addEventListener('pointerdown',unlock,true);document.addEventListener('keydown',unlock,true);
+}
+const playBlob=b=>new Promise(res=>{const u=URL.createObjectURL(b);player.onended=player.onerror=()=>{URL.revokeObjectURL(u);res()};player.src=u;player.play().catch(()=>res())});
+async function speakKokoro(text,gen){
+ const voice=voiceChoice().slice(2),speed=+(pref('rate')||1);
+ const parts=(text.match(/[^.!?]+[.!?]*\s*/g)||[text]).map(x=>x.trim()).filter(Boolean);
+ const make=t=>kk.generate(t,{voice,speed}).then(a=>a.toBlob()).catch(()=>null);
+ let next=make(parts[0]);
+ for(let i=0;i<parts.length;i++){
+  const b=await next;if(gen!==speakGen)return true;
+  next=i+1<parts.length?make(parts[i+1]):null;
+  if(b)await playBlob(b);if(gen!==speakGen)return true;
+ }
+ return true;
+}
+
 async function speak(text){
  text=String(text).replace(/(\d) cr\b/g,'$1 crore');
  lastSaid=text;
@@ -414,6 +451,10 @@ async function speak(text){
   if(tts){await tts.speak(text.slice(0,2000),{language:'en',voice:'rounded',rate:0.95});setTalk(false);return}
  }catch(e){if(e&&e.code!=='not_granted'){setTalk(false);return}tts=false}
  try{rec&&rec.abort()}catch(e){}
+ if(voiceChoice().startsWith('k:')&&kOK&&!kkFailed){
+  if(kk){const g=++speakGen;await speakKokoro(text,g);if(g===speakGen)setTalk(false);return}
+  kokoroLoad();
+ }
  const ss=window.speechSynthesis;if(!ss){setTalk(false);return}
  if(!ss.getVoices().length)await new Promise(r=>{const t=setTimeout(r,1200);ss.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
  const once=()=>new Promise(res=>{
@@ -578,7 +619,7 @@ async function startConvo(){
  const open=v=>{D.panel.hidden=!v;D.btn.setAttribute('aria-expanded',v)};
  D.btn.onclick=()=>{
   if(talking&&!D.panel.hidden){stopVoice();dlog('Deep','(stopped)');if(convo)listen(true);return}
-  if(D.panel.hidden){open(true);if(pref('ai')==='1'&&!inClaude)loadEngine(false);startConvo()}
+  if(D.panel.hidden){open(true);if(voiceChoice().startsWith('k:'))kokoroLoad();if(pref('ai')==='1'&&!inClaude)loadEngine(false);startConvo()}
   else{setConvo(false);stopVoice();open(false)}
  };
  document.getElementById('deepBrief').onclick=async()=>{try{rec&&rec.abort()}catch(e){}rec=null;await speak(briefing());if(convo)listen()};
@@ -592,10 +633,10 @@ async function startConvo(){
  const sel=document.getElementById('deepVoice'),rate=document.getElementById('deepRate');
  rate.value=pref('rate')||'1';
  const fill=()=>{let vs=[];try{vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){}
-  if(!vs.length)return;const cur=pref('voice')||'';sel.innerHTML='<option value="">Voice: automatic</option>';
-  vs.sort((a,b)=>a.name.localeCompare(b.name)).forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=`${v.name} (${v.lang})${/enhanced|premium/i.test(v.voiceURI+v.name)?' ★':''}`;if(v.voiceURI===cur)o.selected=true;sel.append(o)})};
+  const cur=voiceChoice();sel.innerHTML='';if(kOK){const g=document.createElement('optgroup');g.label='Natural AI voices (best)';KVOICES.forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;if(v===cur)o.selected=true;g.append(o)});sel.append(g)}const g2=document.createElement('optgroup');g2.label='Phone voices';const a=document.createElement('option');a.value='sys';a.textContent='Automatic';if(cur===''||cur==='sys')a.selected=true;g2.append(a);sel.append(g2);
+  vs.sort((a,b)=>a.name.localeCompare(b.name)).forEach(v=>{const sel0=sel;const o=document.createElement('option');o.value=v.voiceURI;o.textContent=`${v.name} (${v.lang})${/enhanced|premium/i.test(v.voiceURI+v.name)?' ★':''}`;if(v.voiceURI===cur)o.selected=true;g2.append(o)})};
  fill();try{speechSynthesis.addEventListener('voiceschanged',fill)}catch(e){}setTimeout(fill,1500);
- sel.onchange=()=>{setPref('voice',sel.value);stopVoice();speak('Hello. This is how I sound now.')};
+ sel.onchange=async()=>{setPref('voice',sel.value);stopVoice();if(sel.value.startsWith('k:')&&!kk){D.st.textContent='Loading voice…';dlog('Deep','Downloading my natural voice, about 90 MB once. Give me a moment.');await kokoroLoad();if(kkFailed)dlog('Deep','The natural voice could not load on this device, so I will use the phone voice.')}speak('Hello. This is how I sound now.')};
  rate.onchange=()=>{setPref('rate',rate.value);stopVoice();speak('This is my new speed.')};
 }
 
