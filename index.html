@@ -390,8 +390,19 @@ const pref=k=>{try{return localStorage.getItem('deep_'+k)}catch(e){return null}}
 const setPref=(k,v)=>{try{localStorage.setItem('deep_'+k,v)}catch(e){}};
 function dlog(who,text){const p=document.createElement('p');const b=document.createElement('b');b.textContent=who+': ';p.append(b,document.createTextNode(text));D.log.append(p);D.log.scrollTop=D.log.scrollHeight}
 function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textContent=on?'Speaking…':'Ready'}
-function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));for(const n of ['Daniel','Arthur','Oliver','George','Ryan']){const v=vs.find(v=>v.localService!==false&&v.name.includes(n));if(v)return v}return vs.find(v=>v.localService&&/en-GB/i.test(v.lang))||vs.find(v=>v.localService)||vs[0]||null}catch(e){return null}}
-function stopVoice(){setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function pickVoice(){try{
+ const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
+ const score=v=>{let n=0;const nm=v.name;
+  if(/Premium/i.test(nm))n+=60;if(/Enhanced/i.test(nm))n+=50;if(/Natural|Neural/i.test(nm))n+=45;
+  if(/Daniel|Arthur|Oliver|George|Ryan|Jamie|Serena|Kate|Stephanie|Thomas/i.test(nm))n+=20;
+  if(/en-GB/i.test(v.lang))n+=10;else if(/en-(US|AU|IE|IN)/i.test(v.lang))n+=5;
+  if(/Google/i.test(nm)&&!/UK English Male/i.test(nm))n-=5;
+  if(/Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Zarvox|Trinoids|Whisper|Jester|Organ|Superstar|Good News|Junior|Ralph|Fred|Kathy|Grandpa|Grandma|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i.test(nm))n-=100;
+  return n};
+ return vs.slice().sort((a,b)=>score(b)-score(a))[0];
+}catch(e){return null}}
+let speakGen=0;
+function stopVoice(){speakGen++;setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 async function speak(text){
  text=String(text).replace(/(\d) cr\b/g,'$1 crore');
  lastSaid=text;
@@ -404,9 +415,9 @@ async function speak(text){
  const ss=window.speechSynthesis;if(!ss){setTalk(false);return}
  if(!ss.getVoices().length)await new Promise(r=>{const t=setTimeout(r,1200);ss.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
  const once=()=>new Promise(res=>{
-  const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;u.volume=1;
+  const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=1.02;u.pitch=1;u.volume=1;
   let started=false,fin=false;
-  const keep=setInterval(()=>{try{if(ss.speaking&&!ss.paused){ss.pause();ss.resume()}}catch(e){}},10000);
+  const keep=/Chrome/.test(navigator.userAgent)&&!/iPhone|iPad|Android/.test(navigator.userAgent)&&v&&v.localService===false?setInterval(()=>{try{if(ss.speaking&&!ss.paused){ss.pause();ss.resume()}}catch(e){}},10000):0;
   const done=ok=>{if(fin)return;fin=true;clearInterval(keep);clearTimeout(guard);clearTimeout(startGuard);res(ok)};
   const guard=setTimeout(()=>done(started),Math.max(6000,text.length*110));
   const startGuard=setTimeout(()=>{if(!started){try{ss.cancel()}catch(e){}done(false)}},2500);
@@ -415,7 +426,8 @@ async function speak(text){
   try{if(ss.speaking||ss.pending)ss.cancel();ss.resume()}catch(e){}
   setTimeout(()=>{try{ss.speak(u)}catch(e){done(false)}},60);
  });
- let ok=await once();if(!ok)ok=await once();
+ const gen=speakGen;let ok=await once();if(!ok&&gen===speakGen)ok=await once();
+ if(gen!==speakGen)return;
  if(!ok)dlog('Deep','(My voice did not start. Check the Mac volume, or click anywhere on the page and try again.)');
  setTalk(false);
 }
@@ -426,12 +438,11 @@ const refresh=()=>{const h=location.hash.slice(1);if(!h||h==='today'||h.startsWi
 function todoToday(){const k=now(),tk=days[k]?.tasks||{},list=parse(k).getDay()===0?DAILY.concat(WEEKLY):DAILY;return list.filter(([id])=>!tk[id])}
 function briefing(){
  const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),s=streak(k),debt=latest('debt',k),left=Math.ceil((END-d)/864e5),pi=Math.max(0,phaseOf(y)),todo=todoToday();
- const parts=[`${greet()}${who()}. It is ${DN[d.getDay()]} the ${d.getDate()} of ${MN[m-1]}.`,`${fmt(left)} days remain until twenty forty-five. We are in phase ${pi+1}, ${PHASES[pi].n}.`];
- parts.push(s?`You are on a ${s} day streak. Let's not break it.`:`No streak running yet. Today is a fine day to start one.`);
- if(debt!=null)parts.push(debt>0?`The credit card stands at ${fmt(debt)} pounds.`:`The credit card is clear. Excellent work.`);
- parts.push(`This month's focus is: ${pl.f}.`);
- parts.push(todo.length?`You have ${todo.length} tasks left today. First: ${todo[0][1].split(':')[0]}.`:`Every task for today is done. Remarkable.`);
- const c=coach(k);parts.push(c[c.length-1]);
+ const parts=[`${greet()}${who()}.`];
+ parts.push(s?`${s} day streak.`:`No streak yet, so today starts one.`);
+ if(debt!=null&&debt>0)parts.push(`Card: ${fmt(debt)} pounds left.`);
+ parts.push(todo.length?`${todo.length} tasks today. First, ${todo[0][1].split(':')[0].toLowerCase()}.`:`Everything is done today. Well played.`);
+ parts.push(`This month: ${pl.f.toLowerCase()}.`);
  return parts.join(' ');
 }
 const TASKWORDS=[['r1',/block ?(1|one)|first block|deep work/],['r2',/block ?(2|two)|second block|customer/],['r3',/learn|lesson|study/],['r4',/card|spending|no spend/],['r5',/note|wrote|write/],['w1',/review/],['w2',/next week|plan the week|three tasks|3 tasks/],['w3',/move money|money moved|invest/]];
@@ -473,7 +484,7 @@ const BIG='Llama-3.1-8B-Instruct-q4f16_1-MLC',SMALL16='Llama-3.2-3B-Instruct-q4f
 function context(){
  const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),pi=Math.max(0,phaseOf(y)),left=Math.ceil((END-d)/864e5);
  const recent=[];for(let i=1;i<=7;i++){const kk=addDays(k,-i),o=days[kk];recent.push(`${kk}: ${o?(o.min||0)+' min, '+Object.values(o.tasks||{}).filter(Boolean).length+' tasks done'+(o.note?', note: '+String(o.note).slice(0,100):''):'nothing logged'}`)}
- return `You are Deep, a calm, polite, butler-like personal assistant inside a goal-tracker website. Reply in natural, fluent, grammatically correct British English, as it would be spoken aloud: 1 to 4 short sentences, no lists, no markdown, no emoji, no filler. Be warm, direct and practical. Never invent facts about the user; use only the data below. If asked to do maths, do it carefully and give rounded numbers.
+ return `You are Deep, a calm, polite, butler-like personal assistant inside a goal-tracker website. Reply in natural, fluent, grammatically correct British English, as it would be spoken aloud: 1 to 3 short sentences, under 60 words, no lists, no markdown, no emoji, no filler. Be warm, direct and practical. Never invent facts about the user; use only the data below. If asked to do maths, do it carefully and give rounded numbers.
 User situation: works in a restaurant 3 PM to midnight every day, uses mornings to build small AI tools for restaurants, moving to Portugal in 2027, has a credit card debt being paid off, wants to buy a 35 lakh rupee home, and wants 300 crore rupees net worth by 31 Dec 2045.
 Today: ${DN[d.getDay()]} ${k}. Days left to goal: ${left}. Phase ${pi+1} ${PHASES[pi].n}, target: ${PHASES[pi].target}. This month's focus: ${pl.f}. Month tasks: ${pl.t.join('; ')}.
 Streak: ${streak(k)} days. Total hours on goal: ${Math.round(totalMin()/60)}. Card balance: ${latest('debt',k)??2000} GBP. Paying restaurants: ${latest('cust',k)??0}. Net worth logged: ${latest('nw',k)??'not logged'} INR.
@@ -561,13 +572,15 @@ async function startConvo(){
  if(!canListen)document.getElementById('deepIn').focus();
 }
 {
+ D.log.addEventListener('click',()=>{if(talking){stopVoice();if(convo)listen(true)}});
  const open=v=>{D.panel.hidden=!v;D.btn.setAttribute('aria-expanded',v)};
  D.btn.onclick=()=>{
+  if(talking&&!D.panel.hidden){stopVoice();dlog('Deep','(stopped)');if(convo)listen(true);return}
   if(D.panel.hidden){open(true);if(pref('ai')==='1'&&!inClaude)loadEngine(false);startConvo()}
   else{setConvo(false);stopVoice();open(false)}
  };
  document.getElementById('deepBrief').onclick=async()=>{try{rec&&rec.abort()}catch(e){}rec=null;await speak(briefing());if(convo)listen()};
- document.getElementById('deepStop').onclick=()=>{stopVoice();setConvo(false)};
+ document.getElementById('deepStop').onclick=()=>{stopVoice();if(convo)listen(true)};
  document.getElementById('deepForm').onsubmit=async e=>{e.preventDefault();const i=document.getElementById('deepIn');const v=i.value;i.value='';try{rec&&rec.abort()}catch(x){}rec=null;await handle(v);if(convo)listen()};
  if(canListen){micBtn.hidden=false;micBtn.textContent='Start conversation';micBtn.onclick=()=>{if(convo){setConvo(false);stopVoice()}else{stopVoice();startConvo()}}}
  try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
