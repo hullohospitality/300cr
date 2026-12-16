@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>300 crore by 2045</title>
+<meta name="claude:search" content="A personal goal tracker that breaks a 19-year money goal into yearly phases, monthly focus and daily tasks. You open a year, pick a month, pick a date, tick off that day's tasks and log hours, savings and progress. It reads earlier days to show streaks and encouraging coach messages. Looks like a bold green and pink medicine-box style planner, similar to a habit tracker or life roadmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#000,#e9f6ef);--soft:light-dark(#4a4a4a,#a9c4b6);--green:light-dark(#00a86b,#0f7a52);--gink:light-dark(#fff,#fff);--pink:light-dark(#ffd6e0,#3b1d27);--pink-ink:light-dark(#000,#ffe3ea);--line:light-dark(#000,#2c5a45);--cell:light-dark(#f3f3f3,#0b2419);--miss:light-dark(#ffd6e0,#4a2230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(24px,3.5vw,32px)}h3{font-size:18px}
+a{color:inherit}
+button,input,textarea,select{font:inherit;font-size:16px}
+button{min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0;padding:8px 16px;font-weight:600;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+header b{font-weight:800}
+.crumbs{display:flex;gap:6px;flex-wrap:wrap;font-size:15px}
+.crumbs a{text-decoration:none;font-weight:600}
+.crumbs span{color:var(--soft)}
+main{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border:2px solid var(--line);margin-top:16px}
+.hero>div{padding:24px}
+.g{background:var(--green);color:var(--gink)}
+.p{background:var(--pink);color:var(--pink-ink)}
+.big{font-size:clamp(44px,9vw,88px);font-weight:800;line-height:1}
+.hero .sub{font-size:18px;margin-top:8px}
+.bar{height:14px;border:2px solid currentColor;margin-top:20px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:currentColor}
+.coach{font-size:18px;line-height:1.45}
+.coach p{margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid var(--line);border-top:0}
+.stats div{padding:14px 16px;border-right:2px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.stats span{font-size:14px;color:var(--soft)}
+section{margin-top:32px}
+section>h2{margin-bottom:12px}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:2px solid var(--line)}
+.phases div{padding:12px;border-right:2px solid var(--line);font-size:14px}
+.phases div:last-child{border-right:0}
+.phases .on{background:var(--green);color:var(--gink)}
+.phases b{display:block;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0;border-left:2px solid var(--line);border-top:2px solid var(--line)}
+.card{display:block;text-decoration:none;padding:14px;border-right:2px solid var(--line);border-bottom:2px solid var(--line);min-height:120px}
+.card:hover{background:var(--cell)}
+.card.now{background:var(--pink);color:var(--pink-ink)}
+.card b{font-size:22px;font-weight:800;display:block}
+.card small{display:block;font-size:14px;color:inherit;opacity:.8}
+.mini{height:6px;background:var(--cell);margin-top:10px}.mini i{display:block;height:100%;background:var(--green)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:13px;text-align:center;color:var(--soft);font-weight:600}
+.cal a{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1/1;max-height:96px;padding:6px;text-decoration:none;background:var(--cell);font-weight:600;border:2px solid transparent}
+.cal a small{font-size:12px;font-weight:400}
+.cal .done{background:var(--green);color:var(--gink)}
+.cal .part{background:light-dark(#bfe9d6,#145c3f)}
+.cal .miss{background:var(--miss)}
+.cal .today{border-color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.box{border:2px solid var(--line);padding:18px}
+.checks label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--cell);cursor:pointer}
+.checks input{width:22px;height:22px;margin-top:2px;accent-color:var(--green);flex:none}
+.checks .x{text-decoration:line-through;opacity:.6}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form label{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.form input,.form textarea{border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px;width:100%}
+.form .wide{grid-column:1/-1}
+.sched{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px}
+.sched b{white-space:nowrap}
+.ai{margin-top:12px;padding:14px;background:var(--bg);color:var(--ink);border:2px solid var(--line);white-space:pre-wrap;font-size:16px}
+.note{font-size:13px;color:var(--soft);margin-top:8px}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-weight:600;display:none}
+.carry{background:var(--pink);color:var(--pink-ink);padding:12px 14px;margin-bottom:12px}
+@media(max-width:800px){.hero,.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div{border-bottom:2px solid var(--line)}.phases{grid-template-columns:minmax(0,1fr)}.phases div{border-right:0;border-bottom:2px solid var(--line)}.form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.bar i,.mini i{transition:width .4s}}
+</style>
+</head>
+<body>
+<header>
+  <a href="#" style="text-decoration:none"><b>₹300 crore by 2045</b></a>
+  <nav class="crumbs" id="crumbs"></nav>
+  <a href="#today"><button class="main" tabindex="-1">Open today</button></a>
+</header>
+<main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m)}-${pad(d)}`;
+const now=()=>{const t=new Date();return key(t.getFullYear(),t.getMonth()+1,t.getDate())};
+const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c||1)};
+const addDays=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const END=new Date(2045,11,31);
+
+const PHASES=[
+ {n:'Foundation',from:2027,to:2027,target:'Debt-free, living in Portugal, 5 paying restaurants',themes:[]},
+ {n:'Launch',from:2028,to:2029,target:'About €10,000 a month revenue; quit the restaurant shift',themes:['Win 10 new paying restaurants','Improve the product from customer feedback','Raise prices for new customers','Make setup of a new restaurant take under 30 minutes','Start a referral offer for happy customers','Hire a first freelancer for support']},
+ {n:'Scale',from:2030,to:2033,target:'€1 million a year revenue, ₹5 to 10 crore net worth',themes:['Hire and train one team member','Open sales in a new country (Spain, UK or India)','Build a second tool for the same restaurants','Partner with booking, POS or delivery companies','Get the accounts, tax and legal setup in order','Save toward or complete the ₹35 lakh home']},
+ {n:'Expand',from:2034,to:2039,target:'€5 to 10 million a year revenue, ₹50 crore+ net worth',themes:['Enter a new market','Raise investment or buy a smaller rival','Build a leadership team','Sign one big partnership','Add a new product line','Send investors and the team a clear monthly update']},
+ {n:'Wealth',from:2040,to:2045,target:'₹300 crore net worth',themes:['Grow profit, not just revenue','Plan a partial or full sale with advisers','Spread wealth across investments','Add property and long-term assets','Tax and estate planning with experts','Mentor others and give back']}
+];
+const phaseOf=y=>PHASES.findIndex(p=>y>=p.from&&y<=p.to);
+
+const M27={
+ '2026-12':{f:'Get ready',t:['Sign up to Claude and try asking it to plan your week','Write down your monthly income, spending and savings','Note the interest rate and minimum payment on the card','Choose your Portugal move month: Feb, May or Oct','List 10 restaurant owners or managers you could talk to']},
+ '2027-01':{f:'Money and basics',t:['List income, spending and savings','Pay £1,000 off the credit card','Learn AI basics: Claude, prompts, no-code tools']},
+ '2027-02':{f:'Clear debt, find the problem',t:['Pay off the credit card to £0','Ask 10 restaurant owners or managers what wastes their time most']},
+ '2027-03':{f:'Pick one product',t:['Pick the one problem most of them mentioned','Build a rough first version with no-code tools and Claude','Have a working demo you can show']},
+ '2027-04':{f:'Prepare the move',t:['Choose your Portugal visa or residency route and town','Line up restaurant work in Portugal','Save a moving fund','Show the demo to 3 restaurants']},
+ '2027-05':{f:'Move to Portugal',t:['Move and set up bank, tax number (NIF) and phone','Keep at least 1 hour each morning on the product']},
+ '2027-06':{f:'First users',t:['Give the tool free to 2 or 3 restaurants for a month','Collect honest feedback each week','Start learning basic Portuguese']},
+ '2027-07':{f:'Improve',t:['Fix what users complained about','Ask each one: would you pay, and how much a month?']},
+ '2027-08':{f:'First paying customer',t:['Turn one free user into a paying customer','Register as self-employed in Portugal so you can invoice']},
+ '2027-09':{f:'More customers',t:['Visit or message 20 local restaurants','Make a one-page website and a short demo video','Reach 3 paying restaurants']},
+ '2027-10':{f:'Systems',t:['Write a setup checklist so a new restaurant takes under an hour','Start an emergency fund of 3 months of costs']},
+ '2027-11':{f:'Grow',t:['Ask happy customers for referrals','Try one other city or online channel','Reach 5 paying restaurants']},
+ '2027-12':{f:'Review the year',t:['Check every month of 2027','Write 2028 targets','Start a monthly investment, even a small one']}
+};
+const monthPlan=(y,m)=>{
+ const k=`${y}-${pad(m)}`;
+ if(M27[k])return M27[k];
+ const p=PHASES[phaseOf(y)];
+ if(!p)return {f:'',t:[]};
+ const th=p.themes[((y-p.from)*12+m-1)%p.themes.length];
+ const t=[th,'Three deep-work mornings a week on this focus','On the last day, log revenue and net worth'];
+ if(m%3===0)t.push(`Quarter review: compare progress with the phase target (${p.target})`);
+ return {f:th,t};
+};
+
+const DAILY=[
+ ['r1','Deep work block 1: build or learn for 90 minutes, phone away'],
+ ['r2','Deep work block 2: customers, messages, demos, follow-ups'],
+ ['r3','Learn one lesson on AI, business or Portuguese (30 min)'],
+ ['r4','No new credit card spending'],
+ ['r5','Write one thing you learned in your note below']
+];
+const WEEKLY=[
+ ['w1','Sunday review: tick off what got done from this month\'s tasks'],
+ ['w2','Pick the 3 most important tasks for next week'],
+ ['w3','Move spare money: debt first, then emergency fund, then investing']
+];
+const SCHED=[['8:30 AM','Wake, water, 20 min walk or exercise'],['9:00 AM','Check money: yesterday\'s spending, any payments'],['9:15 AM','Deep work block 1 (90 min)'],['10:45 AM','Break and breakfast'],['11:15 AM','Deep work block 2: customers (90 min)'],['12:45 PM','Learn (30 min)'],['1:15 PM','Lunch, rest, get ready'],['3 PM to midnight','Restaurant shift: notice what wastes managers\' time. That\'s product research.'],['1:00 AM','Sleep']];
+const LINES=['Small work done daily beats big work done sometimes.','You don\'t need to feel ready. You need to start the timer.','The restaurant pays the bills. The mornings build the future.','Every restaurant problem you notice tonight is a product idea tomorrow.','Progress is quiet. Keep going anyway.','Ninety minutes. That\'s the whole job before 3 PM.','Your future customers are working the same shifts you are. You understand them.'];
+
+let days={},months={},db=null,uid=null,mode='local',ready=false;
+const LS='goal300';
+const loadLocal=()=>{try{const s=JSON.parse(localStorage.getItem(LS)||'{}');days=s.days||{};months=s.months||{}}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({days,months}))}catch(e){}};
+const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2200)};
+const writing={},again={};
+function put(path,obj,id){
+ saveLocal();
+ if(mode!=='cloud')return;
+ if(writing[id]){again[id]=1;return}
+ writing[id]=1;
+ db.doc(path).set(obj).then(()=>toast('Saved')).catch(()=>toast('Saved on this device only')).finally(()=>{writing[id]=0;if(again[id]){again[id]=0;put(path,id.startsWith('m:')?{...months[id.slice(2)],k:id.slice(2)}:{...days[id],k:id},id)}});
+}
+const saveDay=k=>put(`data/users/${uid}/${k}`,{...days[k],k},k);
+const saveMonth=k=>put(`data/users/${uid}/lists/months/${k}`,{...months[k],k},'m:'+k);
+
+const isDone=d=>!!d&&(d.tasks?.r1||(d.min||0)>=90);
+const logged=d=>!!d&&(Object.values(d.tasks||{}).some(Boolean)||d.min||d.note);
+function latest(field,upto){let best=null,bk='';for(const k in days){const v=days[k][field];if(v!=null&&k<=upto&&k>bk){bk=k;best=v}}return best}
+function streak(upto){let n=0,k=upto;if(!isDone(days[k]))k=addDays(k,-1);while(isDone(days[k])){n++;k=addDays(k,-1)}return n}
+const totalMin=()=>Object.values(days).reduce((s,d)=>s+(d.min||0),0);
+const fmt=n=>n==null?'–':Number(n).toLocaleString('en-IN');
+const crore=n=>n==null?'–':n>=1e7?'₹'+(n/1e7).toFixed(2)+' cr':n>=1e5?'₹'+(n/1e5).toFixed(1)+' lakh':'₹'+fmt(n);
+
+function coach(k){
+ const out=[],t=now(),y=addDays(k,-1),yd=days[y],s=streak(y);
+ const debt=latest('debt',k),cust=latest('cust',k),hrs=Math.round(totalMin()/60);
+ if(k<'2027-01-01')out.push('December is your warm-up. Everything you set up now makes January easier.');
+ else if(k<=t&&!isDone(yd)&&y>='2027-01-01')out.push(logged(yd)?'Yesterday was a partial day. Good. Today, finish block 1 first and the rest gets easier.':'Yesterday slipped. One missed day is noise. Two is a habit. Just do block 1 today.');
+ if(s>=2)out.push(`${s} days in a row with your 90 minutes done. Protect the streak before your shift.`);
+ if(debt!=null)out.push(debt>0?`Card balance left: £${fmt(debt)}. Clearing it is the best guaranteed return you can get right now.`:'The credit card is cleared. That money now works for you, not the bank.');
+ if(cust)out.push(`${cust} paying restaurant${cust>1?'s':''} so far. Ask one of them for a referral today.`);
+ if(hrs>=10)out.push(`${hrs} hours invested in your own future so far.`);
+ const i=parse(k).getDate()%LINES.length;out.push(LINES[i]);
+ return out.slice(0,4);
+}
+
+const crumbs=items=>{document.getElementById('crumbs').innerHTML=items.map(([h,t],i)=>i<items.length-1?`<a href="#${h}">${esc(t)}</a><span>/</span>`:`<b>${esc(t)}</b>`).join('')};
+const app=document.getElementById('app');
+
+function yearPct(y){let n=0,tot=0;const start=y===2026?new Date(2026,11,1):new Date(y,0,1),end=new Date(y,11,31),t=parse(now());for(let d=new Date(start);d<=end&&d<=t;d.setDate(d.getDate()+1)){tot++;if(isDone(days[key(d.getFullYear(),d.getMonth()+1,d.getDate())]))n++}return tot?Math.round(n/tot*100):0}
+
+function home(){
+ crumbs([['','Home']]);
+ const t=now(),ty=+t.slice(0,4),left=Math.ceil((END-parse(t))/864e5),totalDays=Math.ceil((END-new Date(2027,0,1))/864e5);
+ const pi=Math.max(0,phaseOf(ty)),nw=latest('nw',t),pct=nw?Math.min(100,nw/3e9*100):Math.max(0,Math.min(100,(1-left/totalDays)*100));
+ const years=[2026];for(let y=2027;y<=2045;y++)years.push(y);
+ app.innerHTML=`
+ <div class="hero">
+  <div class="g">
+   <div class="big">${fmt(left)}</div>
+   <div class="sub">days left to reach ₹300 crore. Now in phase ${pi+1}: <b>${esc(PHASES[pi].n)}</b>.</div>
+   <div class="bar" aria-label="progress"><i style="width:${pct.toFixed(1)}%"></i></div>
+   <div class="sub" style="font-size:14px">${nw?`Net worth logged: ${crore(nw)} of ₹300 crore`:'Bar shows time passed. Log your net worth in any day to see money progress instead.'}</div>
+  </div>
+  <div class="p">
+   <h3>Today's coach</h3>
+   <div class="coach" style="margin-top:10px">${coach(t).map(x=>`<p>${esc(x)}</p>`).join('')}</div>
+   <div class="row"><a href="#today"><button class="main" tabindex="-1">Open today's tasks</button></a><button id="ask">Pep talk from Claude</button></div>
+   <div id="aiout"></div>
+  </div>
+ </div>
+ <div class="stats">
+  <div><b>${streak(t)}</b><span>day streak</span></div>
+  <div><b>${Math.round(totalMin()/60)}</b><span>hours on your goal</span></div>
+  <div><b>${latest('debt',t)==null?'£2,000':'£'+fmt(latest('debt',t))}</b><span>card balance left</span></div>
+  <div><b>${fmt(latest('cust',t)??0)}</b><span>paying restaurants</span></div>
+  <div><b>${crore(nw)}</b><span>net worth logged</span></div>
+ </div>
+ <section><h2>Five phases to 2045</h2>
+  <div class="phases">${PHASES.map((p,i)=>`<div class="${i===pi?'on':''}"><b>${i+1}. ${esc(p.n)}</b>${p.from===p.to?p.from:p.from+' to '+p.to}<br>${esc(p.target)}</div>`).join('')}</div>
+ </section>
+ <section><h2>Pick a year</h2>
+  <div class="grid">${years.map(y=>{const p=PHASES[phaseOf(y)];const yp=yearPct(y);return `<a class="card ${y===ty?'now':''}" href="#y${y}"><b>${y}</b><small>${y===2026?'December: get ready':esc(p.n)+' phase'}</small><small>${y<=ty?yp+'% of days done':''}</small><div class="mini"><i style="width:${yp}%"></i></div></a>`}).join('')}</div>
+ </section>
+ <p class="note">${mode==='cloud'?'Your progress saves to your Claude account and follows you to any device.':'Your progress saves in this browser on this device.'}</p>`;
+ const ab=document.getElementById('ask');if(window.claude&&window.claude.use)ab.onclick=pep;else ab.remove();
+}
+
+function year(y){
+ crumbs([['','Home'],['y'+y,String(y)]]);
+ const p=PHASES[phaseOf(y)],t=now(),ms=y===2026?[12]:[1,2,3,4,5,6,7,8,9,10,11,12];
+ app.innerHTML=`<section><h1>${y}</h1><p class="coach">${y===2026?'Warm-up month before the real start in January 2027.':`Phase ${phaseOf(y)+1}, ${esc(p.n)}. Target: ${esc(p.target)}.`}</p>
+ <h2 style="margin-top:20px">Pick a month</h2>
+ <div class="grid">${ms.map(m=>{const mk=`${y}-${pad(m)}`,pl=monthPlan(y,m),dn=Object.values(months[mk]?.done||{}).filter(Boolean).length;const cur=t.slice(0,7)===mk;return `<a class="card ${cur?'now':''}" href="#m${mk}"><b>${MN[m-1]}</b><small>${esc(pl.f)}</small><small>${dn} of ${pl.t.length} tasks done</small><div class="mini"><i style="width:${pl.t.length?dn/pl.t.length*100:0}%"></i></div></a>`}).join('')}</div>
+ <div class="nav">${y>2026?`<a href="#y${y-1}"><button tabindex="-1">← ${y-1}</button></a>`:'<span></span>'}${y<2045?`<a href="#y${y+1}"><button tabindex="-1">${y+1} →</button></a>`:''}</div></section>`;
+}
+
+function monthTasks(mk,pl){
+ const done=months[mk]?.done||{};
+ return `<div class="checks" data-month="${mk}">${pl.t.map((x,i)=>`<label><input type="checkbox" data-mt="${i}" ${done[i]?'checked':''}><span class="${done[i]?'x':''}">${esc(x)}</span></label>`).join('')}</div>`;
+}
+function bindMonthTasks(mk){
+ app.querySelectorAll('[data-mt]').forEach(c=>c.onchange=()=>{months[mk]=months[mk]||{done:{}};months[mk].done={...months[mk].done,[c.dataset.mt]:c.checked};c.nextElementSibling.className=c.checked?'x':'';saveMonth(mk)});
+}
+
+function month(y,m){
+ const mk=`${y}-${pad(m)}`,pl=monthPlan(y,m),t=now();
+ crumbs([['','Home'],['y'+y,String(y)],['m'+mk,MN[m-1]]]);
+ const first=new Date(y,m-1,1),off=(first.getDay()+6)%7,n=new Date(y,m,0).getDate();
+ let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+ for(let d=1;d<=n;d++){const k=key(y,m,d),dd=days[k];let c=isDone(dd)?'done':logged(dd)?'part':k<t&&k>='2026-12-16'?'miss':'';if(k===t)c+=' today';cells+=`<a class="${c}" href="#d${k}" aria-label="${d} ${MN[m-1]}"><span>${d}</span><small>${dd?.min?dd.min+'m':''}</small></a>`}
+ const pm=m===1?[y-1,12]:[y,m-1],nm=m===12?[y+1,1]:[y,m+1];
+ app.innerHTML=`<section><h1>${MN[m-1]} ${y}</h1><p class="coach">Focus: <b>${esc(pl.f)}</b></p>
+ <div class="two" style="margin-top:20px">
+  <div><h2 style="margin-bottom:10px">Pick a date</h2>
+   <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="h">${x}</span>`).join('')}${cells}</div>
+   <div class="legend"><span><i style="background:var(--green)"></i>90 min done</span><span><i style="background:light-dark(#bfe9d6,#145c3f)"></i>partly done</span><span><i style="background:var(--miss)"></i>missed</span></div>
+  </div>
+  <div class="box"><h3>This month's tasks</h3>${monthTasks(mk,pl)}</div>
+ </div>
+ <div class="nav">${mk>'2026-12'?`<a href="#m${pm[0]}-${pad(pm[1])}"><button tabindex="-1">← ${MN[pm[1]-1]}</button></a>`:'<span></span>'}${mk<'2045-12'?`<a href="#m${nm[0]}-${pad(nm[1])}"><button tabindex="-1">${MN[nm[1]-1]} →</button></a>`:''}</div></section>`;
+ bindMonthTasks(mk);
+}
+
+function day(k){
+ const d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,mk=k.slice(0,7),pl=monthPlan(y,m),dd=days[k]||{},tk=dd.tasks||{};
+ crumbs([['','Home'],['y'+y,String(y)],['m'+mk,MN[m-1]],['d'+k,String(d.getDate())]]);
+ const list=d.getDay()===0?DAILY.concat(WEEKLY):DAILY;
+ const yk=addDays(k,-1),yd=days[yk],carry=yd&&!isDone(yd)?DAILY.filter(([id])=>!(yd.tasks||{})[id]).map(x=>x[1]):[];
+ const lastDebt=latest('debt',addDays(k,-1)),lastCust=latest('cust',addDays(k,-1));
+ app.innerHTML=`<section><h1>${DN[d.getDay()]} ${d.getDate()} ${MN[m-1]} ${y}</h1>
+ <p class="coach">Month focus: <b>${esc(pl.f)}</b>${k===now()?' · This is today':''}</p>
+ <div class="hero" style="grid-template-columns:minmax(0,1fr)"><div class="p"><h3>Coach</h3><div class="coach" style="margin-top:8px">${coach(k).map(x=>`<p>${esc(x)}</p>`).join('')}</div></div></div>
+ <div class="two" style="margin-top:24px">
+  <div class="box"><h3>Today's tasks</h3>
+   ${carry.length?`<div class="carry" style="margin-top:10px"><b>Carried from yesterday:</b> ${carry.map(esc).join('; ')}</div>`:''}
+   <div class="checks">${list.map(([id,x])=>`<label><input type="checkbox" data-t="${id}" ${tk[id]?'checked':''}><span class="${tk[id]?'x':''}">${esc(x)}</span></label>`).join('')}</div>
+   <h3 style="margin-top:20px">This month's tasks</h3>${monthTasks(mk,pl)}
+  </div>
+  <div class="box"><h3>Log the day</h3>
+   <form class="form" id="f" style="margin-top:12px">
+    <label>Minutes on your goal<input type="number" inputmode="numeric" min="0" name="min" value="${dd.min??''}" placeholder="90"></label>
+    <label>Card balance left (£)<input type="number" inputmode="decimal" min="0" name="debt" value="${dd.debt??''}" placeholder="${lastDebt??2000}"></label>
+    <label>Extra money earned today<input type="number" inputmode="decimal" min="0" name="earned" value="${dd.earned??''}"></label>
+    <label>Money saved today<input type="number" inputmode="decimal" min="0" name="saved" value="${dd.saved??''}"></label>
+    <label>Paying restaurants (total)<input type="number" inputmode="numeric" min="0" name="cust" value="${dd.cust??''}" placeholder="${lastCust??0}"></label>
+    <label>Net worth (₹, optional)<input type="number" inputmode="numeric" min="0" name="nw" value="${dd.nw??''}"></label>
+    <label class="wide">One thing I learned or did today<textarea name="note" rows="3">${esc(dd.note||'')}</textarea></label>
+   </form>
+   <p class="note">Saves as soon as you leave a box.</p>
+   <h3 style="margin-top:20px">Daily routine</h3>
+   <div class="sched" style="margin-top:8px">${SCHED.map(([a,b])=>`<b>${esc(a)}</b><span>${esc(b)}</span>`).join('')}</div>
+  </div>
+ </div>
+ <div class="nav"><a href="#d${addDays(k,-1)}"><button tabindex="-1">← Previous day</button></a><a href="#d${addDays(k,1)}"><button tabindex="-1">Next day →</button></a></div></section>`;
+ const cur=()=>{days[k]=days[k]||{tasks:{}};days[k].tasks=days[k].tasks||{};return days[k]};
+ app.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>{const o=cur();o.tasks={...o.tasks,[c.dataset.t]:c.checked};o.ts=Date.now();c.nextElementSibling.className=c.checked?'x':'';saveDay(k)});
+ app.querySelectorAll('#f input,#f textarea').forEach(i=>i.onchange=()=>{const o=cur();o[i.name]=i.name==='note'?i.value.slice(0,2000):num(i.value);o.ts=Date.now();saveDay(k)});
+ document.getElementById('f').onsubmit=e=>e.preventDefault();
+ bindMonthTasks(mk);
+}
+
+async function pep(){
+ const out=document.getElementById('aiout'),btn=document.getElementById('ask');
+ let sample=null;try{sample=await claude.use('sample')}catch(e){}
+ if(!sample){out.innerHTML='<div class="ai">Claude pep talks are not available here.</div>';return}
+ btn.disabled=true;out.innerHTML='<div class="ai" id="aitxt">Thinking…</div>';
+ const t=now(),recent=[];for(let i=1;i<=7;i++){const k=addDays(t,-i),d=days[k];recent.push(`${k}: ${d?`${d.min||0} min, tasks ${Object.values(d.tasks||{}).filter(Boolean).length}/5${d.note?', note: '+String(d.note).slice(0,140):''}`:'nothing logged'}`)}
+ const ph=PHASES[Math.max(0,phaseOf(+t.slice(0,4)))];
+ const prompt=`You are a warm, direct coach. The person works restaurant shifts 3 PM to midnight daily and uses mornings to build small AI tools for restaurants. Goal: ₹300 crore net worth by 2045. Current phase: ${ph.n} (${ph.target}). This month's focus: ${monthPlan(+t.slice(0,4),+t.slice(5,7)).f}. Streak: ${streak(t)} days. Total hours: ${Math.round(totalMin()/60)}. Credit card left: £${latest('debt',t)??2000}. Paying restaurants: ${latest('cust',t)??0}.\nLast 7 days:\n${recent.join('\n')}\n\nWrite 3 to 5 short sentences in simple English: notice what they did, name one specific thing to do this morning, and encourage them. No emoji, no headings, no invented facts.`;
+ try{await sample(prompt,{modelTier:'quick',cache:false,onText:({text})=>{const el=document.getElementById('aitxt');if(el)el.textContent=text}})}
+ catch(e){const el=document.getElementById('aitxt');if(el)el.textContent=e?.code==='not_granted'?'Pep talks need your permission. Try again and allow it.':'Could not reach Claude just now. Try again in a minute.'}
+ btn.disabled=false;
+}
+
+function route(){
+ if(!ready)return;
+ const h=location.hash.slice(1);let mt;
+ window.scrollTo(0,0);
+ if(h==='today')return day(now());
+ if(mt=h.match(/^d(\d{4})-(\d{2})-(\d{2})$/))return day(`${mt[1]}-${mt[2]}-${mt[3]}`);
+ if(mt=h.match(/^m(\d{4})-(\d{2})$/))return month(+mt[1],+mt[2]);
+ if(mt=h.match(/^y(\d{4})$/))return year(+mt[1]);
+ home();
+}
+addEventListener('hashchange',route);
+
+async function start(){
+ loadLocal();
+ try{
+  const cl=window.claude;
+  if(cl&&cl.use){
+   const timeout=new Promise(r=>setTimeout(()=>r(null),10000));
+   const got=await Promise.race([(async()=>{const d=await cl.use('db'),u=await cl.use('user');if(!d||!u)return null;const id=await u.id();if(!id)return null;
+     const [ds,ms]=await Promise.all([d.collection('data/users/'+id).get(),d.collection('data/users/'+id+'/lists/months').get()]);return {d,id,ds,ms}})(),timeout]);
+   if(got){
+    db=got.d;uid=got.id;mode='cloud';
+    const cd={},cm={};
+    got.ds.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)cd[k]={...v}});
+    got.ms.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)cm[k]={...v}});
+    for(const k in days)if(!cd[k]||(days[k].ts||0)>(cd[k].ts||0)){cd[k]=days[k];db.doc(`data/users/${uid}/${k}`).set({...days[k],k}).catch(()=>{})}
+    for(const k in months)if(!cm[k])cm[k]=months[k];
+    days=cd;months=cm;saveLocal();
+   }
+  }
+ }catch(e){mode='local'}
+ ready=true;route();
+}
+start();
+}
+</script>
+</body>
+</html>
