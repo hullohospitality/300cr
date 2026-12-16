@@ -24,7 +24,7 @@ header b{font-weight:800}
 .crumbs{display:flex;gap:6px;flex-wrap:wrap;font-size:15px}
 .crumbs a{text-decoration:none;font-weight:600}
 .crumbs span{color:var(--soft)}
-main{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+main{max-width:1240px;margin:0 auto;padding:0 16px 120px}
 .hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border:2px solid var(--line);margin-top:16px}
 .hero>div{padding:24px}
 .g{background:var(--green);color:var(--gink)}
@@ -81,6 +81,17 @@ section>h2{margin-bottom:12px}
 .nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-weight:600;display:none}
 .carry{background:var(--pink);color:var(--pink-ink);padding:12px 14px;margin-bottom:12px}
+.deep{position:fixed;right:16px;bottom:16px;z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#deepBtn{width:68px;height:68px;border-radius:50%;background:var(--green);color:#fff;border:3px solid var(--ink);font-weight:800;font-size:17px;padding:0}
+#deepBtn.talk{box-shadow:0 0 0 6px var(--pink)}
+@media(prefers-reduced-motion:no-preference){#deepBtn.talk{animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px var(--pink)}}}
+.dpanel{width:min(380px,calc(100vw - 32px));background:var(--bg);border:2px solid var(--line);padding:14px;box-shadow:6px 6px 0 var(--green)}
+.dh{display:flex;justify-content:space-between;align-items:center}
+.dh span{font-size:13px;color:var(--soft)}
+.dlog{max-height:260px;overflow-y:auto;margin:10px 0;font-size:15px}
+.dlog p{margin:0 0 8px}.dlog b{font-weight:800}
+.drow{display:flex;gap:8px;margin-top:8px}.drow input{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;min-height:44px}
+.dhelp{font-size:13px;color:var(--soft);margin-top:8px}
 @media(max-width:800px){.hero,.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div{border-bottom:2px solid var(--line)}.phases{grid-template-columns:minmax(0,1fr)}.phases div{border-right:0;border-bottom:2px solid var(--line)}.form{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.bar i,.mini i{transition:width .4s}}
 </style>
@@ -92,6 +103,16 @@ section>h2{margin-bottom:12px}
   <a href="#today"><button class="main" tabindex="-1">Open today</button></a>
 </header>
 <main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
+<div class="deep" id="deep">
+ <div class="dpanel" id="deepPanel" hidden>
+  <div class="dh"><b>Deep</b><span id="deepState">Ready</span></div>
+  <div class="dlog" id="deepLog" aria-live="polite"></div>
+  <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
+  <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
+  <div class="dhelp">Say or type: brief me · what's left · mark block 1 done · log 90 minutes · card balance 1500 · saved 50 · how far am I · motivate me · open today · call me (your name)</div>
+ </div>
+ <button id="deepBtn" aria-expanded="false" aria-controls="deepPanel">Deep</button>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
@@ -320,6 +341,89 @@ async function pep(){
  try{await sample(prompt,{modelTier:'quick',cache:false,onText:({text})=>{const el=document.getElementById('aitxt');if(el)el.textContent=text}})}
  catch(e){const el=document.getElementById('aitxt');if(el)el.textContent=e?.code==='not_granted'?'Pep talks need your permission. Try again and allow it.':'Could not reach Claude just now. Try again in a minute.'}
  btn.disabled=false;
+}
+
+
+/* ---------- Deep, the voice assistant ---------- */
+let tts=null,talking=false;
+const D={log:document.getElementById('deepLog'),st:document.getElementById('deepState'),btn:document.getElementById('deepBtn'),panel:document.getElementById('deepPanel')};
+const pref=k=>{try{return localStorage.getItem('deep_'+k)}catch(e){return null}};
+const setPref=(k,v)=>{try{localStorage.setItem('deep_'+k,v)}catch(e){}};
+function dlog(who,text){const p=document.createElement('p');const b=document.createElement('b');b.textContent=who+': ';p.append(b,document.createTextNode(text));D.log.append(p);D.log.scrollTop=D.log.scrollHeight}
+function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textContent=on?'Speaking…':'Ready'}
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));return vs.find(v=>/Daniel|Arthur|Google UK English Male|Oliver|George|Ryan/i.test(v.name))||vs.find(v=>/en-GB/i.test(v.lang))||vs[0]||null}catch(e){return null}}
+function stopVoice(){setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+async function speak(text){
+ dlog('Deep',text);setTalk(true);
+ try{
+  if(tts===null){tts=false;if(window.claude&&window.claude.use){try{tts=(await window.claude.use('tts'))||false}catch(e){tts=false}}}
+  if(tts){await tts.speak(text.slice(0,2000),{language:'en',voice:'rounded',rate:0.95});setTalk(false);return}
+ }catch(e){if(e&&e.code!=='not_granted'){setTalk(false);return}tts=false}
+ try{
+  const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
+  u.onend=u.onerror=()=>setTalk(false);speechSynthesis.cancel();speechSynthesis.speak(u);
+ }catch(e){setTalk(false)}
+}
+const greet=()=>{const h=new Date().getHours();return h<5?'Working late':h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
+const who=()=>pref('name')?', '+pref('name'):'';
+const dayObj=k=>{days[k]=days[k]||{tasks:{}};days[k].tasks=days[k].tasks||{};return days[k]};
+const refresh=()=>{const h=location.hash.slice(1);if(!h||h==='today'||h.startsWith('d'+now().slice(0,7))||h.startsWith('m')||h.startsWith('y'))route()};
+function todoToday(){const k=now(),tk=days[k]?.tasks||{},list=parse(k).getDay()===0?DAILY.concat(WEEKLY):DAILY;return list.filter(([id])=>!tk[id])}
+function briefing(){
+ const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),s=streak(k),debt=latest('debt',k),left=Math.ceil((END-d)/864e5),pi=Math.max(0,phaseOf(y)),todo=todoToday();
+ const parts=[`${greet()}${who()}. It is ${DN[d.getDay()]} the ${d.getDate()} of ${MN[m-1]}.`,`${fmt(left)} days remain until twenty forty-five. We are in phase ${pi+1}, ${PHASES[pi].n}.`];
+ parts.push(s?`You are on a ${s} day streak. Let's not break it.`:`No streak running yet. Today is a fine day to start one.`);
+ if(debt!=null)parts.push(debt>0?`The credit card stands at ${fmt(debt)} pounds.`:`The credit card is clear. Excellent work.`);
+ parts.push(`This month's focus is: ${pl.f}.`);
+ parts.push(todo.length?`You have ${todo.length} tasks left today. First: ${todo[0][1].split(':')[0]}.`:`Every task for today is done. Remarkable.`);
+ const c=coach(k);parts.push(c[c.length-1]);
+ return parts.join(' ');
+}
+const TASKWORDS=[['r1',/block ?(1|one)|first block|deep work/],['r2',/block ?(2|two)|second block|customer/],['r3',/learn|lesson|study/],['r4',/card|spending|no spend/],['r5',/note|wrote|write/],['w1',/review/],['w2',/next week|plan the week|three tasks|3 tasks/],['w3',/move money|money moved|invest/]];
+async function handle(raw){
+ const q=raw.toLowerCase().trim();if(!q)return;dlog('You',raw);
+ const k=now(),n=(q.match(/(\d+(?:\.\d+)?)/)||[])[1];let mt;
+ if(mt=q.match(/call me ([a-z ]{2,30})/)){const nm=mt[1].trim().replace(/\b\w/g,c=>c.toUpperCase());setPref('name',nm);return speak(`Very well. I'll call you ${nm}.`)}
+ if(/brief|good morning|morning|hello|hi deep|hey deep|status|update me/.test(q))return speak(briefing());
+ if(/(what'?s|what is|anything) left|to ?do|remaining|tasks/.test(q)&&!/done|mark|complete|finish/.test(q)){const t=todoToday();return speak(t.length?`Still to do today: ${t.map(x=>x[1].split(':')[0]).join('. ')}.`:`Nothing left today. Rest well before your shift.`)}
+ if(/done|mark|complete|finish|ticked|tick/.test(q)){const hit=TASKWORDS.find(([,re])=>re.test(q));if(hit){const o=dayObj(k);o.tasks={...o.tasks,[hit[0]]:true};o.ts=Date.now();saveDay(k);refresh();const left=todoToday().length;return speak(`Marked done. ${left?left+' left for today.':'That completes today. Superb.'}`)}return speak(`Which task? Say block 1, block 2, learning, card, or note.`)}
+ if(/log|did|worked|spent/.test(q)&&n&&/min|hour|hr/.test(q)){const mins=Math.round(/hour|hr/.test(q)?+n*60:+n);const o=dayObj(k);o.min=(o.min||0)+mins;if(o.min>=90)o.tasks={...o.tasks,r1:true};o.ts=Date.now();saveDay(k);refresh();return speak(`Logged ${mins} minutes. ${o.min} minutes today${o.min>=90?'. The ninety minute mark is met.':', '+(90-o.min)+' to go for your ninety.'}`)}
+ if(/card|balance|debt/.test(q)&&n){const o=dayObj(k);o.debt=+n;o.ts=Date.now();saveDay(k);refresh();return speak(+n>0?`Card balance set to ${fmt(+n)} pounds. ${+n<2000?'Down from two thousand. Keep chipping away.':''}`:`Card balance zero. The debt is gone. Congratulations.`)}
+ if(/saved/.test(q)&&n){const o=dayObj(k);o.saved=(o.saved||0)+(+n);o.ts=Date.now();saveDay(k);refresh();return speak(`Noted. ${o.saved} saved today.`)}
+ if(/earned|made|income/.test(q)&&n){const o=dayObj(k);o.earned=(o.earned||0)+(+n);o.ts=Date.now();saveDay(k);refresh();return speak(`Recorded ${n} earned. Every pound from your own work counts double.`)}
+ if(/restaurant|customer|client/.test(q)&&n){const o=dayObj(k);o.cust=+n;o.ts=Date.now();saveDay(k);refresh();return speak(`${n} paying restaurants. Ask the happiest one for a referral.`)}
+ if(/net worth/.test(q)&&n){const o=dayObj(k);o.nw=+n;o.ts=Date.now();saveDay(k);refresh();return speak(`Net worth recorded: ${crore(+n).replace('₹','')} rupees. ${(+n/3e9*100).toFixed(3)} percent of the way to three hundred crore.`)}
+ if(/how far|progress|goal|where am i/.test(q)){const nw=latest('nw',k),left=Math.ceil((END-parse(k))/864e5);return speak(`${fmt(left)} days remain. ${nw?'Net worth logged is '+crore(nw).replace('₹','')+' rupees.':'Log your net worth any day and I will track it.'} ${Math.round(totalMin()/60)} hours invested so far, and a ${streak(k)} day streak.`)}
+ if(/streak/.test(q)){const s=streak(k);return speak(s?`${s} days in a row.`:`No streak yet. Ninety minutes today starts one.`)}
+ if(/motivat|pep|encourag|inspire|tired|lazy|can'?t/.test(q)){
+  let sample=null;try{sample=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){}
+  if(sample){D.st.textContent='Thinking…';try{const r=await sample(`You are Deep, a calm, polite, butler-like voice assistant. Speak 2 or 3 short sentences to someone who works restaurant shifts 3 PM to midnight and builds AI tools for restaurants each morning, aiming for 300 crore rupees net worth by 2045. They said: "${raw.slice(0,200)}". Streak: ${streak(k)} days. Tasks left today: ${todoToday().length}. Be warm, direct and specific. Plain text only.`,{modelTier:'quick',cache:false});return speak(r.text)}catch(e){}}
+  const c=coach(k);return speak(`${c[0]} ${LINES[Math.floor(Math.random()*LINES.length)]}`)}
+ if(/open|go to|show/.test(q)){
+  if(/today/.test(q)){location.hash='today';return speak('Opening today.')}
+  const mi=MN.findIndex(x=>q.includes(x.toLowerCase()));if(mi>=0){const y=(q.match(/20\d\d/)||[])[0]||(mi>=11&&now()<'2027'?'2026':'2027');location.hash=`m${y}-${pad(mi+1)}`;return speak(`Opening ${MN[mi]} ${y}.`)}
+  if(mt=q.match(/20\d\d/)){location.hash='y'+mt[0];return speak(`Opening ${mt[0]}.`)}
+  if(/home/.test(q)){location.hash='';return speak('Home.')}
+ }
+ if(/thank/.test(q))return speak('Always. Now, back to work.');
+ return speak(`I didn't quite catch that. Try: brief me, what's left, mark block 1 done, or log 90 minutes.`);
+}
+{
+ const open=v=>{D.panel.hidden=!v;D.btn.setAttribute('aria-expanded',v)};
+ D.btn.onclick=()=>{const v=D.panel.hidden;open(v);if(v&&!D.log.childElementCount){const t=todoToday();dlog('Deep',`${greet()}${who()}. ${t.length?t.length+' tasks left today.':'All done today.'} Tap "Brief me" and I'll talk you through the day.`)}};
+ document.getElementById('deepBrief').onclick=()=>speak(briefing());
+ document.getElementById('deepStop').onclick=stopVoice;
+ document.getElementById('deepForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('deepIn');handle(i.value);i.value=''};
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('deepMic');
+ if(SR&&!(window.claude&&window.claude.use)){
+  mic.hidden=false;let rec=null;
+  mic.onclick=()=>{if(rec){rec.stop();return}stopVoice();rec=new SR();rec.lang='en-GB';rec.interimResults=false;rec.maxAlternatives=1;D.st.textContent='Listening…';mic.textContent='Listening…';
+   rec.onresult=e=>handle(e.results[0][0].transcript);
+   rec.onerror=e=>{if(e.error==='not-allowed')toast('Allow the microphone to talk to Deep')};
+   rec.onend=()=>{rec=null;mic.textContent='Tap to talk';if(!talking)D.st.textContent='Ready'};
+   try{rec.start()}catch(e){rec=null;mic.textContent='Tap to talk'}};
+ }
+ try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 }
 
 function route(){
