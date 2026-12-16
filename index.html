@@ -351,7 +351,7 @@ const pref=k=>{try{return localStorage.getItem('deep_'+k)}catch(e){return null}}
 const setPref=(k,v)=>{try{localStorage.setItem('deep_'+k,v)}catch(e){}};
 function dlog(who,text){const p=document.createElement('p');const b=document.createElement('b');b.textContent=who+': ';p.append(b,document.createTextNode(text));D.log.append(p);D.log.scrollTop=D.log.scrollHeight}
 function setTalk(on){talking=on;D.btn.classList.toggle('talk',on);D.st.textContent=on?'Speaking…':'Ready'}
-function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));return vs.find(v=>/Daniel|Arthur|Google UK English Male|Oliver|George|Ryan/i.test(v.name))||vs.find(v=>/en-GB/i.test(v.lang))||vs[0]||null}catch(e){return null}}
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));for(const n of ['Daniel','Arthur','Oliver','George','Ryan']){const v=vs.find(v=>v.localService!==false&&v.name.includes(n));if(v)return v}return vs.find(v=>v.localService&&/en-GB/i.test(v.lang))||vs.find(v=>v.localService)||vs[0]||null}catch(e){return null}}
 function stopVoice(){setTalk(false);try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 async function speak(text){
  text=String(text).replace(/(\d) cr\b/g,'$1 crore');
@@ -361,14 +361,24 @@ async function speak(text){
   if(tts===null){tts=false;if(window.claude&&window.claude.use){try{tts=(await window.claude.use('tts'))||false}catch(e){tts=false}}}
   if(tts){await tts.speak(text.slice(0,2000),{language:'en',voice:'rounded',rate:0.95});setTalk(false);return}
  }catch(e){if(e&&e.code!=='not_granted'){setTalk(false);return}tts=false}
- return new Promise(res=>{
-  try{
-   const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;
-   const done=()=>{clearTimeout(guard);setTalk(false);res()};
-   const guard=setTimeout(done,Math.max(4000,text.length*90));
-   u.onend=u.onerror=()=>{const w=()=>{try{if(speechSynthesis.speaking)return setTimeout(w,200)}catch(e){}done()};w()};speechSynthesis.cancel();speechSynthesis.speak(u);
-  }catch(e){setTalk(false);res()}
+ try{rec&&rec.abort()}catch(e){}
+ const ss=window.speechSynthesis;if(!ss){setTalk(false);return}
+ if(!ss.getVoices().length)await new Promise(r=>{const t=setTimeout(r,1200);ss.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
+ const once=()=>new Promise(res=>{
+  const u=curUtt=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=0.95;u.pitch=0.9;u.volume=1;
+  let started=false,fin=false;
+  const keep=setInterval(()=>{try{if(ss.speaking&&!ss.paused){ss.pause();ss.resume()}}catch(e){}},10000);
+  const done=ok=>{if(fin)return;fin=true;clearInterval(keep);clearTimeout(guard);clearTimeout(startGuard);res(ok)};
+  const guard=setTimeout(()=>done(started),Math.max(6000,text.length*110));
+  const startGuard=setTimeout(()=>{if(!started){try{ss.cancel()}catch(e){}done(false)}},2500);
+  u.onstart=()=>{started=true};
+  u.onend=()=>done(true);u.onerror=()=>done(started);
+  try{if(ss.speaking||ss.pending)ss.cancel();ss.resume()}catch(e){}
+  setTimeout(()=>{try{ss.speak(u)}catch(e){done(false)}},60);
  });
+ let ok=await once();if(!ok)ok=await once();
+ if(!ok)dlog('Deep','(My voice did not start. Check the Mac volume, or click anywhere on the page and try again.)');
+ setTalk(false);
 }
 const greet=()=>{const h=new Date().getHours();return h<5?'Working late':h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
 const who=()=>pref('name')?', '+pref('name'):'';
@@ -481,7 +491,7 @@ const micBtn=document.getElementById('deepMic');
 function setConvo(on){convo=on;micBtn.textContent=on?'End conversation':'Start conversation';if(!on){try{rec&&rec.abort()}catch(e){}rec=null;if(!talking)D.st.textContent='Ready'}}
 const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
 function isEcho(t){const a=words(t);if(!a.length)return true;const b=new Set(words(lastSaid));const hit=a.filter(w=>b.has(w)).length;return a.length>=3&&hit/a.length>=0.6}
-const busySpeaking=()=>{try{return talking||speechSynthesis.speaking}catch(e){return talking}};
+const busySpeaking=()=>talking;
 function listen(){
  if(!convo||!canListen||rec)return;
  if(busySpeaking())return setTimeout(listen,300);
