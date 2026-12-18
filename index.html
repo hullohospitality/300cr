@@ -427,27 +427,37 @@ function home(){
  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!/iPhone|iPad|Android/.test(navigator.userAgent)){e.preventDefault();document.getElementById('send').requestSubmit()}};
  document.getElementById('send').onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v&&!chatBusy){ta.value='';sendChat(v)}};
 }
+const withTime=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms))]);
+let sampleFn;
+async function getSample(){if(sampleFn!==undefined)return sampleFn;if(!(window.claude&&window.claude.use))return sampleFn=null;try{sampleFn=await withTime(window.claude.use('sample'),15000)}catch(e){sampleFn=undefined;return null}return sampleFn}
 async function sendChat(text){
  if(chatBusy)return;chatBusy=true;
  chat.push({r:'u',t:text.slice(0,2000),ts:Date.now()});saveChat();
  const onHome=()=>!location.hash||location.hash==='#';
  if(onHome())home();
+ const hint=setTimeout(()=>{const el=document.getElementById('typing');if(el&&el.querySelector('.dots'))el.insertAdjacentHTML('beforeend','<br><small>Still thinking. If a box asks to allow Claude, tap Allow.</small>')},6000);
  const hist=chat.slice(-7,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
  const prompt=chatCtx()+'\n\nConversation so far:\n'+hist+'\n\nUser: '+text.slice(0,2000)+'\n\nReply as Claude:';
  let reply='';
  try{
-  let sample=null;if(window.claude&&window.claude.use){try{sample=await window.claude.use('sample')}catch(e){}}
+  const sample=await getSample();
   if(sample){
-   const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),45000);
-   const r=await sample([{role:'user',content:prompt}],{modelTier:'quick',cache:false,signal:ac.signal,onText:({text:t})=>{const el=document.getElementById('typing'),v=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim();if(el&&v){el.textContent=v;const b=document.getElementById('msgs');if(b)b.scrollTop=b.scrollHeight}}});
-   clearTimeout(tmo);reply=r.text||'';
+   const ac=new AbortController();
+   const onText=({text:t})=>{const el=document.getElementById('typing'),v=String(t||'').replace(/\[\[[^\]]*\]?\]?/g,'').trim();if(el&&v){el.textContent=v;const b=document.getElementById('msgs');if(b)b.scrollTop=b.scrollHeight}};
+   let r;
+   try{r=await withTime(sample(prompt,{modelTier:'quick',cache:false,signal:ac.signal,onText}),40000)}
+   catch(e){ac.abort();if(['not_granted','rate_limited','timeout'].includes(e?.code))throw e;
+    if(e?.text){r={text:e.text}}else{r=await withTime(sample(prompt,{modelTier:'quick',cache:false}),45000)}}
+   reply=r&&r.text||'';
   }else{
    const eng=engine;
    if(eng){const r=await eng.chat.completions.create({messages:[{role:'system',content:chatCtx()},...chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})),{role:'user',content:text.slice(0,1000)}],temperature:0.6,max_tokens:300});reply=r.choices[0].message.content||''}
-   else reply=`On this copy I can't think properly. For the real me, open the Claude version: ${ARTURL}`;
+   else reply=inClaude?`I can't reach Claude from here right now. Close and reopen the page, then try again.`:`On this copy I can't think properly. For the real me, open the Claude version: ${ARTURL}`;
   }
- }catch(e){reply=e?.code==='not_granted'?'I need your permission to reply. Send it again and tap Allow.':'Sorry, I could not connect just now. Try again in a minute.'}
- const {out,did}=applyTags(reply);
+ }catch(e){console.warn('chat error',e);reply=e?.code==='not_granted'?'I need your permission to reply. Send your message again and tap Allow when Claude asks.':e?.code==='rate_limited'?'Too many messages for now. Wait a minute, then try again.':e?.code==='timeout'?'Sorry, that took too long. Please send it again.':`Sorry, something went wrong (${String(e?.code||e?.message||e).slice(0,60)}). Please send it again.`}
+ clearTimeout(hint);
+ if(!reply.trim())reply='Sorry, I got an empty reply. Please send it again.';
+ let out=reply,did=[];try{({out,did}=applyTags(reply))}catch(e){}
  chat.push({r:'a',t:out.replace(/[*#`]/g,'')||'Okay.',ts:Date.now()});
  did.forEach(x=>chat.push({r:'n',t:x,ts:Date.now()}));
  saveChat();chatBusy=false;if(onHome())home();
