@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>300 crore by 2045</title>
-<meta name="claude:search" content="A personal goal tracker that breaks a 19-year money goal into yearly phases, monthly focus and daily tasks. The home screen shows just three daily tasks to tick, one big count of good days and one line of encouragement; a More button opens the plan, logs and reports. It reads earlier days to show streaks and encouraging coach messages. Looks like a bold green and pink medicine-box style planner, similar to a habit tracker or life roadmap.">
+<meta name="claude:search" content="A personal goal tracker that breaks a 19-year money goal into yearly phases, monthly focus and daily tasks. The home screen is a chat with Claude as a work partner who knows the plan and today's three tasks, with the tasks as tick chips above the chat; a More button opens the plan, logs and reports. It reads earlier days to show streaks and encouraging coach messages. Looks like a bold green and pink medicine-box style planner, similar to a habit tracker or life roadmap.">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#00a86b">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -152,6 +152,26 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 @media(max-width:800px){.hero,.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div{border-bottom:2px solid var(--line)}.phases{grid-template-columns:minmax(0,1fr)}.phases div{border-right:0;border-bottom:2px solid var(--line)}.form{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.bar i,.mini i{transition:width .4s}}
 .tabbar{display:none!important}
+.chatwrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;min-height:calc(100dvh - 90px);padding-top:10px}
+.game{border:2px solid var(--line);padding:10px 12px;background:var(--green);color:var(--gink)}
+.game .lv{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.game b{font-size:24px;font-weight:800}.game span{font-size:15px}.game small{font-size:13px;opacity:.9}
+.game .chip.more{background:var(--bg);color:var(--ink);margin-left:auto}
+.xpbar{height:12px;background:rgba(0,0,0,.25);margin:8px 0 4px}.xpbar i{display:block;height:100%;background:#ffd84d}
+.qh{font-weight:700;font-size:16px;margin:12px 0 6px}.chip em{font-style:normal;font-size:13px;opacity:.75}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;border:2px solid var(--line);padding:6px 10px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.chip input{width:20px;height:20px;accent-color:var(--green);margin:0}.chip.on{background:var(--green);color:var(--gink)}.chip.on{text-decoration:line-through}
+.msgs{flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 0;overflow-y:auto}
+.msg{max-width:85%;padding:12px 14px;font-size:18px;line-height:1.45;white-space:pre-wrap;border-radius:18px}
+.msg.cl{background:var(--cell);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.me{background:var(--green);color:var(--gink);align-self:flex-end;border-bottom-right-radius:4px}
+.msg i{font-size:14px;color:var(--soft)}
+.msg.nt{padding:0 4px;align-self:center}
+.sugs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.sug{text-align:left;font-size:17px;min-height:48px}
+.send{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:var(--bg)}
+.send textarea{flex:1;font-size:18px;padding:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:none;border-radius:22px;min-height:50px}
+.send button{border-radius:22px;min-width:72px;font-size:17px}
+main:has(.chatwrap){padding-bottom:0}
 header>a#homeBtn:not([hidden]){display:inline}
 .deep:has(#deepPanel[hidden]){display:none}
 .simple{max-width:560px;margin:0 auto;padding:20px 0 40px}
@@ -178,7 +198,7 @@ header>a#homeBtn:not([hidden]){display:inline}
 <main id="app"><p style="padding:24px 0">Loading your progress…</p></main>
 <div class="deep" id="deep">
  <div class="dpanel" id="deepPanel" hidden>
-  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v8</small></b><span id="deepState">Ready</span></div>
+  <div class="dh"><b>Deep <small style="font-weight:400;font-size:12px">v9</small></b><span id="deepState">Ready</span></div>
   <div class="dlog" id="deepLog" aria-live="polite"></div>
   <div class="drow"><button class="main" id="deepBrief">Brief me</button><button id="deepMic" hidden>Tap to talk</button><button id="deepStop">Stop</button></div>
   <form class="drow" id="deepForm"><input id="deepIn" placeholder="Try: log 90 minutes" aria-label="Talk to Deep"><button>Send</button></form>
@@ -342,20 +362,94 @@ function dash(){
 }
 
 const STASKS=[['r1','Build or learn for 90 minutes'],['r2','Contact one restaurant or customer'],['r3','Learn one small lesson (30 min)']];
+let chat=[];const CHATK='goal300_chat';
+try{chat=JSON.parse(localStorage.getItem(CHATK)||'[]')}catch(e){chat=[]}
+let chatBusy=false;
+const ARTURL='https://claude.ai/artifact/RHzzsissiTHDo3RQhUq6ep';
+function saveChat(){chat=chat.slice(-200);try{localStorage.setItem(CHATK,JSON.stringify(chat))}catch(e){}if(mode==='cloud')db.doc(`data/users/${uid}/lists/chat/log`).set({k:'log',m:chat,ts:Date.now()}).catch(()=>{})}
+function chatCtx(){
+ const k=now(),d=parse(k),y=d.getFullYear(),m=d.getMonth()+1,pl=monthPlan(y,m),pi=Math.max(0,phaseOf(y)),left=Math.ceil((END-d)/864e5),tk=(days[k]||{}).tasks||{};
+ const recent=[];for(let i=1;i<=7;i++){const kk=addDays(k,-i),o=days[kk];recent.push(`${kk}: ${o?(o.min||0)+' min, '+STASKS.filter(([id])=>(o.tasks||{})[id]).length+'/3 tasks'+(o.note?', note: '+String(o.note).slice(0,100):''):'nothing logged'}`)}
+ const L=Object.values(leads).map(l=>`${l.name} (${l.stage}${l.next?', next: '+l.next:''})`).join('; ')||'none yet';
+ const I=Object.values(ideas).map(i=>i.text).slice(0,10).join('; ')||'none yet';
+ return `You are Claude, the user's work partner inside their goal app. Talk like a real colleague texting: warm, honest, practical, plain simple English (they are not a native speaker). Keep replies short (usually 1 to 4 short sentences) unless they ask you to write or plan something, then do the actual work for them (draft the message, make the list, explain step by step). No markdown headings, no emoji walls. Ask one question at a time. Push them gently to do today's tasks, but listen first if they are tired or low.
+You can change their app by adding tags on their own line at the very end of your reply (they are hidden from the user). Only when the user clearly says so:
+[[done r1]] / [[done r2]] / [[done r3]] tick a task done today; [[undo r1]] untick; [[log 45]] add 45 minutes worked today; [[restaurant Name]] add a restaurant to their list; [[idea short text]] save a product idea.
+About them: works in a restaurant 3 PM to midnight every day, mornings are free for the goal. Building small AI tools for restaurants. Moving to Portugal in 2027 (Feb, May or Oct). Owes a credit card (started at 2000 GBP). Wants a 35 lakh rupee home and 300 crore rupees net worth by end of 2045.
+Today: ${DN[d.getDay()]} ${k}, their time ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. ${left} days to the goal date. Phase ${pi+1} ${PHASES[pi].n}: ${PHASES[pi].target}. This month: ${pl.f}. Month tasks: ${pl.t.join('; ')}.
+Today's 3 tasks: ${STASKS.map(([id,x])=>`${id} "${x}" ${tk[id]?'DONE':'not done'}`).join('; ')}. Minutes today: ${(days[k]||{}).min||0}.
+Game: the app is like a game. Today's 3 tasks are 'quests' worth 10 XP each; level ${levelOf(xp())}, ${xp()} XP, ${xpFor(levelOf(xp())+1)-xp()} XP to next level. Celebrate wins briefly like a game buddy. Good days so far: ${Object.values(days).filter(isDone).length}. Streak: ${streak(k)}. Card balance: ${latest('debt',k)??'2000 (not updated)'} GBP. Restaurants: ${L}. Ideas: ${I}.
+Last 7 days: ${recent.join(' | ')}`;
+}
+function applyTags(text){
+ const k=now(),did=[],lv0=levelOf(xp());
+ const out=text.replace(/\[\[(done|undo|log|restaurant|idea)\s*([^\]]*)\]\]/gi,(_,a,v)=>{a=a.toLowerCase();v=v.trim();
+  if(a==='done'||a==='undo'){const t=STASKS.find(([id])=>id===v.toLowerCase());if(t){const o=dayObj(k);o.tasks={...o.tasks,[t[0]]:a==='done'};o.ts=Date.now();saveDay(k);did.push((a==='done'?'Ticked: ':'Unticked: ')+t[1])}}
+  else if(a==='log'&&num(v)){const o=dayObj(k);o.min=(o.min||0)+Math.round(+v);o.ts=Date.now();saveDay(k);did.push(`Logged ${Math.round(+v)} minutes`)}
+  else if(a==='restaurant'&&v){addLead(v);did.push('Added restaurant: '+v)}
+  else if(a==='idea'&&v){addIdea(v);did.push('Saved idea')}
+  return ''}).trim();
+ if(levelOf(xp())>lv0)did.push(`Level up! You are now level ${levelOf(xp())}.`);
+ return {out,did};
+}
+function gameNote(before,gained){
+ if(!gained)return;toast('+10 XP');const L=levelOf(xp()),tk=(days[now()]||{}).tasks||{};
+ if(L>before)chat.push({r:'n',t:`Level up! You are now level ${L}.`,ts:Date.now()});
+ if(STASKS.every(([id])=>tk[id]))chat.push({r:'a',t:'All 3 quests done today. That is a full win. Your streak keeps growing.',ts:Date.now()});
+ saveChat();
+}
+function bubble(m){return `<div class="msg ${m.r==='u'?'me':m.r==='n'?'nt':'cl'}">${m.r==='n'?`<i>${esc(m.t)}</i>`:esc(m.t)}</div>`}
+function greeting(){
+ const h=new Date().getHours(),k=now(),tk=(days[k]||{}).tasks||{},left=STASKS.filter(([id])=>!tk[id]);
+ const hi=h<12?'Good morning':h<17?'Hey':'Hey, good evening';
+ if(h>=15&&h<24&&left.length)return `${hi}. You're probably at work now. After your shift, tell me one thing that wasted time at the restaurant today. That's how we find product ideas.`;
+ return left.length?`${hi}. I'm here to work with you. Today we have ${left.length} thing${left.length>1?'s':''} to do: ${left.map(x=>x[1].toLowerCase()).join(', ')}. What do you want to start with?`:`${hi}. All 3 tasks are done today. Proud of you. Want to plan tomorrow or just talk?`;
+}
 function home(){
  crumbs([]);document.getElementById('homeBtn').hidden=true;
- const t=now(),tk=(days[t]||{}).tasks||{},done=STASKS.filter(([id])=>tk[id]).length;
- const good=Object.values(days).filter(isDone).length;
- const line=done===3?'All 3 done. That is a great day. Go enjoy your shift.':LINES[parse(t).getDate()%LINES.length];
- app.innerHTML=`<div class="simple">
-  <div class="num">${good}</div>
-  <div class="lbl">${good===1?'good day':'good days'} so far on your way to ₹300 crore</div>
-  <h2>Today: ${done} of 3 done</h2>
-  ${STASKS.map(([id,x])=>`<label class="stask ${tk[id]?'on':''}"><input type="checkbox" data-st="${id}" ${tk[id]?'checked':''}><span>${esc(x)}</span></label>`).join('')}
-  <p class="cheer">${esc(line)}</p>
-  <a href="#more"><button class="morebtn" tabindex="-1">More</button></a>
+ const k=now(),tk=(days[k]||{}).tasks||{},last=chat[chat.length-1];
+ if(!last||last.ts<new Date(new Date().setHours(5,0,0,0)).getTime()&&!chatBusy){chat.push({r:'a',t:greeting(),ts:Date.now()});saveChat()}
+ const local=!inClaude,X=xp(),L=levelOf(X),pctL=Math.min(100,(X-xpFor(L))/(xpFor(L+1)-xpFor(L))*100).toFixed(0);
+ app.innerHTML=`<div class="chatwrap">
+  <div class="game"><div class="lv"><b>Level ${L}</b><span>${fmt(X)} XP · ${streak(k)} day streak</span><a href="#more" class="chip more">More</a></div><div class="xpbar"><i style="width:${pctL}%"></i></div><small>${fmt(xpFor(L+1)-X)} XP to level ${L+1}</small></div>
+  <div class="qh">Today's quests · ${3-STASKS.filter(([id])=>!tk[id]).length}/3</div>
+  <div class="chips">${STASKS.map(([id,x])=>`<label class="chip ${tk[id]?'on':''}"><input type="checkbox" data-st="${id}" ${tk[id]?'checked':''}>${esc(x.split(' (')[0])}<em>+10</em></label>`).join('')}</div>
+  ${local?`<p class="note" style="margin:8px 0 0">On this phone copy a small free AI answers. For the real Claude, <a href="${ARTURL}">open the Claude version</a>.</p>`:''}
+  <div class="msgs" id="msgs" aria-live="polite">${chat.slice(-60).map(bubble).join('')}${chatBusy?'<div class="msg cl" id="typing">…</div>':''}</div>
+  ${chat.length<3?`<div class="sugs">${['What should I do this morning?','Help me write a message to a restaurant','I don\'t feel like working today'].map(x=>`<button type="button" class="sug">${esc(x)}</button>`).join('')}</div>`:''}
+  <form class="send" id="send"><textarea id="say" rows="1" placeholder="Message Claude" aria-label="Message Claude"></textarea><button class="main" id="sendBtn" ${chatBusy?'disabled':''}>Send</button></form>
  </div>`;
- app.querySelectorAll('[data-st]').forEach(c=>c.onchange=()=>{const o=dayObj(t);o.tasks={...o.tasks,[c.dataset.st]:c.checked};o.ts=Date.now();saveDay(t);home()});
+ const box=document.getElementById('msgs');box.scrollTop=box.scrollHeight;requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;scrollTo(0,document.body.scrollHeight)});
+ app.querySelectorAll('[data-st]').forEach(c=>c.onchange=()=>{const before=levelOf(xp());const o=dayObj(k);o.tasks={...o.tasks,[c.dataset.st]:c.checked};o.ts=Date.now();saveDay(k);gameNote(before,c.checked);home()});
+ app.querySelectorAll('.sug').forEach(b=>b.onclick=()=>sendChat(b.textContent));
+ const ta=document.getElementById('say');
+ ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(140,ta.scrollHeight)+'px'};
+ ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!/iPhone|iPad|Android/.test(navigator.userAgent)){e.preventDefault();document.getElementById('send').requestSubmit()}};
+ document.getElementById('send').onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v&&!chatBusy){ta.value='';sendChat(v)}};
+}
+async function sendChat(text){
+ if(chatBusy)return;chatBusy=true;
+ chat.push({r:'u',t:text.slice(0,2000),ts:Date.now()});saveChat();
+ const onHome=()=>!location.hash||location.hash==='#';
+ if(onHome())home();
+ const hist=chat.slice(-21,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
+ const prompt=chatCtx()+'\n\nConversation so far:\n'+hist+'\n\nUser: '+text.slice(0,2000)+'\n\nReply as Claude:';
+ let reply='';
+ try{
+  let sample=null;if(window.claude&&window.claude.use){try{sample=await window.claude.use('sample')}catch(e){}}
+  if(sample){
+   const r=await sample([{role:'user',content:prompt}],{cache:false,onText:({text:t})=>{const el=document.getElementById('typing');if(el)el.textContent=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim()||'…'}});
+   reply=r.text||'';
+  }else{
+   const eng=await loadEngine(false);
+   if(eng){const r=await eng.chat.completions.create({messages:[{role:'system',content:chatCtx()},...chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})),{role:'user',content:text.slice(0,1000)}],temperature:0.6,max_tokens:300});reply=r.choices[0].message.content||''}
+   else reply=`I can't think on this browser. Open the Claude version for the real me: ${ARTURL}`;
+  }
+ }catch(e){reply=e?.code==='not_granted'?'I need your permission to reply. Send it again and tap Allow.':'Sorry, I could not connect just now. Try again in a minute.'}
+ const {out,did}=applyTags(reply);
+ chat.push({r:'a',t:out.replace(/[*#`]/g,'')||'Okay.',ts:Date.now()});
+ did.forEach(x=>chat.push({r:'n',t:x,ts:Date.now()}));
+ saveChat();chatBusy=false;if(onHome())home();
 }
 function more(){
  crumbs([['','Home'],['more','More']]);
@@ -927,6 +1021,7 @@ async function start(){
     const ci={};if(got.is)got.is.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)ci[k]={...v}});
     for(const k in ideas)if(!ci[k]){ci[k]=ideas[k];db.doc(`data/users/${uid}/lists/ideas/${k}`).set({...ideas[k],k}).catch(()=>{})}
     days=cd;months=cm;leads=cl2;ideas=ci;saveLocal();
+    try{const cs=await db.collection('data/users/'+uid+'/lists/chat').get();let cm2=null;cs.docs.forEach(x=>{const v=x.data();if(v&&Array.isArray(v.m))cm2=v.m});const lt=a=>a.length?a[a.length-1].ts||0:0;if(cm2&&lt(cm2)>lt(chat)){chat=cm2;try{localStorage.setItem(CHATK,JSON.stringify(chat))}catch(e){}}else if(chat.length)saveChat()}catch(e){}
    }
   }
  }catch(e){mode='local'}
