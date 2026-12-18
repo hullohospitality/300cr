@@ -432,18 +432,18 @@ async function sendChat(text){
  chat.push({r:'u',t:text.slice(0,2000),ts:Date.now()});saveChat();
  const onHome=()=>!location.hash||location.hash==='#';
  if(onHome())home();
- const hist=chat.slice(-21,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
+ const hist=chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
  const prompt=chatCtx()+'\n\nConversation so far:\n'+hist+'\n\nUser: '+text.slice(0,2000)+'\n\nReply as Claude:';
  let reply='';
  try{
   let sample=null;if(window.claude&&window.claude.use){try{sample=await window.claude.use('sample')}catch(e){}}
   if(sample){
-   const r=await sample([{role:'user',content:prompt}],{cache:false,onText:({text:t})=>{const el=document.getElementById('typing');if(el)el.textContent=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim()||'…'}});
+   const r=await sample([{role:'user',content:prompt}],{modelTier:'quick',cache:false,onText:({text:t})=>{const el=document.getElementById('typing');if(el)el.textContent=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim()||'…'}});
    reply=r.text||'';
   }else{
-   const eng=await loadEngine(false);
+   const eng=engine;
    if(eng){const r=await eng.chat.completions.create({messages:[{role:'system',content:chatCtx()},...chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})),{role:'user',content:text.slice(0,1000)}],temperature:0.6,max_tokens:300});reply=r.choices[0].message.content||''}
-   else reply=`I can't think on this browser. Open the Claude version for the real me: ${ARTURL}`;
+   else reply=`On this copy I can't think properly. For the real me, open the Claude version: ${ARTURL}`;
   }
  }catch(e){reply=e?.code==='not_granted'?'I need your permission to reply. Send it again and tap Allow.':'Sorry, I could not connect just now. Try again in a minute.'}
  const {out,did}=applyTags(reply);
@@ -897,7 +897,7 @@ function checkMilestones(){
  const first=!localStorage.getItem('goal300_ms');let news=[];
  for(const [id,name,,got] of milestones())if(got&&!seen[id]){seen[id]=1;news.push(name)}
  try{localStorage.setItem('goal300_ms',JSON.stringify(seen))}catch(e){}
- if(news.length&&!first){toast('Milestone: '+news.join(', '));speak(`Milestone unlocked: ${news.join(', ')}. Level ${levelOf(xp())}. Keep going.`)}
+ if(news.length&&!first){toast('Milestone: '+news.join(', '));chat.push({r:'n',t:'Milestone unlocked: '+news.join(', '),ts:Date.now()});saveChat();if((!location.hash||location.hash==='#')&&!chatBusy&&document.activeElement?.id!=='say')home()}
 }
 /* ---------- weekly report card ---------- */
 function weekStats(endK){
@@ -1002,7 +1002,7 @@ addEventListener('hashchange',route);
 setInterval(()=>{if(ready)checkMilestones()},4000);
 
 async function start(){
- loadLocal();
+ loadLocal();ready=true;route();
  try{
   const cl=window.claude;
   if(cl&&cl.use){
@@ -1021,11 +1021,11 @@ async function start(){
     const ci={};if(got.is)got.is.docs.forEach(s=>{const v=s.data();const k=v.k||s.id;if(k)ci[k]={...v}});
     for(const k in ideas)if(!ci[k]){ci[k]=ideas[k];db.doc(`data/users/${uid}/lists/ideas/${k}`).set({...ideas[k],k}).catch(()=>{})}
     days=cd;months=cm;leads=cl2;ideas=ci;saveLocal();
-    try{const cs=await db.collection('data/users/'+uid+'/lists/chat').get();let cm2=null;cs.docs.forEach(x=>{const v=x.data();if(v&&Array.isArray(v.m))cm2=v.m});const lt=a=>a.length?a[a.length-1].ts||0:0;if(cm2&&lt(cm2)>lt(chat)){chat=cm2;try{localStorage.setItem(CHATK,JSON.stringify(chat))}catch(e){}}else if(chat.length)saveChat()}catch(e){}
+    try{const cs=await db.collection('data/users/'+uid+'/lists/chat').get();let cm2=null;cs.docs.forEach(x=>{const v=x.data();if(v&&Array.isArray(v.m))cm2=v.m});if(cm2){const seen=new Set(),all=[...cm2,...chat].sort((a,b)=>(a.ts||0)-(b.ts||0)).filter(m=>{const id=m.ts+'|'+m.t;if(seen.has(id))return false;seen.add(id);return true});chat=all}if(chat.length)saveChat()}catch(e){}
    }
   }
  }catch(e){mode='local'}
- ready=true;route();
+ const ae=document.activeElement;if(mode==='cloud'&&!chatBusy&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))route();
 }
 start();
 }
