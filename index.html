@@ -166,6 +166,7 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 .msg.cl{background:var(--cell);align-self:flex-start;border-bottom-left-radius:4px}
 .msg.me{background:var(--green);color:var(--gink);align-self:flex-end;border-bottom-right-radius:4px}
 .msg i{font-size:14px;color:var(--soft)}
+.dots{display:inline-flex;gap:5px;padding:4px 0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--soft);animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes bl{50%{opacity:.25}}
 .msg.nt{padding:0 4px;align-self:center}
 .sugs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.sug{text-align:left;font-size:17px;min-height:48px}
 .send{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:var(--bg)}
@@ -372,14 +373,13 @@ function chatCtx(){
  const recent=[];for(let i=1;i<=7;i++){const kk=addDays(k,-i),o=days[kk];recent.push(`${kk}: ${o?(o.min||0)+' min, '+STASKS.filter(([id])=>(o.tasks||{})[id]).length+'/3 tasks'+(o.note?', note: '+String(o.note).slice(0,100):''):'nothing logged'}`)}
  const L=Object.values(leads).map(l=>`${l.name} (${l.stage}${l.next?', next: '+l.next:''})`).join('; ')||'none yet';
  const I=Object.values(ideas).map(i=>i.text).slice(0,10).join('; ')||'none yet';
- return `You are Claude, the user's work partner inside their goal app. Talk like a real colleague texting: warm, honest, practical, plain simple English (they are not a native speaker). Keep replies short (usually 1 to 4 short sentences) unless they ask you to write or plan something, then do the actual work for them (draft the message, make the list, explain step by step). No markdown headings, no emoji walls. Ask one question at a time. Push them gently to do today's tasks, but listen first if they are tired or low.
+ return `You are Claude, the user's work partner inside their goal app. Talk like a real colleague texting: warm, honest, practical, plain simple English (they are not a native speaker). Keep replies very short: 1 to 3 sentences, under 50 words. Only if they ask you to write or plan something, do the work, still under 120 words. No markdown headings, no emoji walls. Ask one question at a time. Push them gently to do today's tasks, but listen first if they are tired or low.
 You can change their app by adding tags on their own line at the very end of your reply (they are hidden from the user). Only when the user clearly says so:
 [[done r1]] / [[done r2]] / [[done r3]] tick a task done today; [[undo r1]] untick; [[log 45]] add 45 minutes worked today; [[restaurant Name]] add a restaurant to their list; [[idea short text]] save a product idea.
 About them: works in a restaurant 3 PM to midnight every day, mornings are free for the goal. Building small AI tools for restaurants. Moving to Portugal in 2027 (Feb, May or Oct). Owes a credit card (started at 2000 GBP). Wants a 35 lakh rupee home and 300 crore rupees net worth by end of 2045.
 Today: ${DN[d.getDay()]} ${k}, their time ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. ${left} days to the goal date. Phase ${pi+1} ${PHASES[pi].n}: ${PHASES[pi].target}. This month: ${pl.f}. Month tasks: ${pl.t.join('; ')}.
 Today's 3 tasks: ${STASKS.map(([id,x])=>`${id} "${x}" ${tk[id]?'DONE':'not done'}`).join('; ')}. Minutes today: ${(days[k]||{}).min||0}.
-Game: the app is like a game. Today's 3 tasks are 'quests' worth 10 XP each; level ${levelOf(xp())}, ${xp()} XP, ${xpFor(levelOf(xp())+1)-xp()} XP to next level. Celebrate wins briefly like a game buddy. Good days so far: ${Object.values(days).filter(isDone).length}. Streak: ${streak(k)}. Card balance: ${latest('debt',k)??'2000 (not updated)'} GBP. Restaurants: ${L}. Ideas: ${I}.
-Last 7 days: ${recent.join(' | ')}`;
+Game: the app is like a game. Today's 3 tasks are 'quests' worth 10 XP each; level ${levelOf(xp())}, ${xp()} XP, ${xpFor(levelOf(xp())+1)-xp()} XP to next level. Celebrate wins briefly like a game buddy. Good days so far: ${Object.values(days).filter(isDone).length}. Streak: ${streak(k)}. Card balance: ${latest('debt',k)??'2000 (not updated)'} GBP. Restaurants: ${L}.`;
 }
 function applyTags(text){
  const k=now(),did=[],lv0=levelOf(xp());
@@ -415,7 +415,7 @@ function home(){
   <div class="qh">Today's quests · ${3-STASKS.filter(([id])=>!tk[id]).length}/3</div>
   <div class="chips">${STASKS.map(([id,x])=>`<label class="chip ${tk[id]?'on':''}"><input type="checkbox" data-st="${id}" ${tk[id]?'checked':''}>${esc(x.split(' (')[0])}<em>+10</em></label>`).join('')}</div>
   ${local?`<p class="note" style="margin:8px 0 0">On this phone copy a small free AI answers. For the real Claude, <a href="${ARTURL}">open the Claude version</a>.</p>`:''}
-  <div class="msgs" id="msgs" aria-live="polite">${chat.slice(-60).map(bubble).join('')}${chatBusy?'<div class="msg cl" id="typing">…</div>':''}</div>
+  <div class="msgs" id="msgs" aria-live="polite">${chat.slice(-60).map(bubble).join('')}${chatBusy?'<div class="msg cl" id="typing"><span class="dots"><i></i><i></i><i></i></span></div>':''}</div>
   ${chat.length<3?`<div class="sugs">${['What should I do this morning?','Help me write a message to a restaurant','I don\'t feel like working today'].map(x=>`<button type="button" class="sug">${esc(x)}</button>`).join('')}</div>`:''}
   <form class="send" id="send"><textarea id="say" rows="1" placeholder="Message Claude" aria-label="Message Claude"></textarea><button class="main" id="sendBtn" ${chatBusy?'disabled':''}>Send</button></form>
  </div>`;
@@ -432,14 +432,15 @@ async function sendChat(text){
  chat.push({r:'u',t:text.slice(0,2000),ts:Date.now()});saveChat();
  const onHome=()=>!location.hash||location.hash==='#';
  if(onHome())home();
- const hist=chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
+ const hist=chat.slice(-7,-1).filter(m=>m.r!=='n').map(m=>(m.r==='u'?'User: ':'Claude: ')+m.t).join('\n');
  const prompt=chatCtx()+'\n\nConversation so far:\n'+hist+'\n\nUser: '+text.slice(0,2000)+'\n\nReply as Claude:';
  let reply='';
  try{
   let sample=null;if(window.claude&&window.claude.use){try{sample=await window.claude.use('sample')}catch(e){}}
   if(sample){
-   const r=await sample([{role:'user',content:prompt}],{modelTier:'quick',cache:false,onText:({text:t})=>{const el=document.getElementById('typing');if(el)el.textContent=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim()||'…'}});
-   reply=r.text||'';
+   const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),45000);
+   const r=await sample([{role:'user',content:prompt}],{modelTier:'quick',cache:false,signal:ac.signal,onText:({text:t})=>{const el=document.getElementById('typing'),v=t.replace(/\[\[[^\]]*\]?\]?/g,'').trim();if(el&&v){el.textContent=v;const b=document.getElementById('msgs');if(b)b.scrollTop=b.scrollHeight}}});
+   clearTimeout(tmo);reply=r.text||'';
   }else{
    const eng=engine;
    if(eng){const r=await eng.chat.completions.create({messages:[{role:'system',content:chatCtx()},...chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})),{role:'user',content:text.slice(0,1000)}],temperature:0.6,max_tokens:300});reply=r.choices[0].message.content||''}
