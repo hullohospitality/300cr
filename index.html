@@ -158,6 +158,7 @@ header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(
 .game .chip.more{background:var(--bg);color:var(--ink);margin-left:auto}
 .xpbar{height:12px;background:rgba(0,0,0,.25);margin:8px 0 4px}.xpbar i{display:block;height:100%;background:#ffd84d}
 .qh{font-weight:700;font-size:16px;margin:12px 0 6px}.chip em{font-style:normal;font-size:13px;opacity:.75}
+.keybox{border:2px solid var(--line);padding:12px;margin-top:12px;display:grid;gap:8px}.keybox p{margin:0;font-size:15px}.keybox input{font-size:16px;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{display:flex;align-items:center;gap:6px;border:2px solid var(--line);padding:6px 10px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
 .chip input{width:20px;height:20px;accent-color:var(--green);margin:0}.chip.on{background:var(--green);color:var(--gink)}.chip.on{text-decoration:line-through}
@@ -414,7 +415,7 @@ function home(){
   <div class="game"><div class="lv"><b>Level ${L}</b><span>${fmt(X)} XP · ${streak(k)} day streak</span><a href="#more" class="chip more">More</a></div><div class="xpbar"><i style="width:${pctL}%"></i></div><small>${fmt(xpFor(L+1)-X)} XP to level ${L+1}</small></div>
   <div class="qh">Today's quests · ${3-STASKS.filter(([id])=>!tk[id]).length}/3</div>
   <div class="chips">${STASKS.map(([id,x])=>`<label class="chip ${tk[id]?'on':''}"><input type="checkbox" data-st="${id}" ${tk[id]?'checked':''}>${esc(x.split(' (')[0])}<em>+10</em></label>`).join('')}</div>
-  ${local?`<p class="note" style="margin:8px 0 0">On this phone copy a small free AI answers. For the real Claude, <a href="${ARTURL}">open the Claude version</a>.</p>`:''}
+  ${local&&!apiKey()?keyBox():''}
   <div class="msgs" id="msgs" aria-live="polite">${chat.slice(-60).map(bubble).join('')}${chatBusy?'<div class="msg cl" id="typing"><span class="dots"><i></i><i></i><i></i></span></div>':''}</div>
   ${chat.length<3?`<div class="sugs">${['What should I do this morning?','Help me write a message to a restaurant','I don\'t feel like working today'].map(x=>`<button type="button" class="sug">${esc(x)}</button>`).join('')}</div>`:''}
   <form class="send" id="send"><textarea id="say" rows="1" placeholder="Message Claude" aria-label="Message Claude"></textarea><button class="main" id="sendBtn" ${chatBusy?'disabled':''}>Send</button></form>
@@ -422,10 +423,29 @@ function home(){
  const box=document.getElementById('msgs');box.scrollTop=box.scrollHeight;requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;scrollTo(0,document.body.scrollHeight)});
  app.querySelectorAll('[data-st]').forEach(c=>c.onchange=()=>{const before=levelOf(xp());const o=dayObj(k);o.tasks={...o.tasks,[c.dataset.st]:c.checked};o.ts=Date.now();saveDay(k);gameNote(before,c.checked);home()});
  app.querySelectorAll('.sug').forEach(b=>b.onclick=()=>sendChat(b.textContent));
+ const kf=document.getElementById('keyForm');if(kf)kf.onsubmit=e=>{e.preventDefault();const v=document.getElementById('keyIn').value.trim();if(!/^sk-ant-/.test(v)){toast('That does not look like a Claude key');return}try{localStorage.setItem(KEYK,v)}catch(x){}toast('Key saved');home()};
  const ta=document.getElementById('say');
  ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(140,ta.scrollHeight)+'px'};
  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!/iPhone|iPad|Android/.test(navigator.userAgent)){e.preventDefault();document.getElementById('send').requestSubmit()}};
  document.getElementById('send').onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v&&!chatBusy){ta.value='';sendChat(v)}};
+}
+const KEYK='goal300_key';
+const apiKey=()=>{try{return localStorage.getItem(KEYK)||''}catch(e){return ''}};
+let sdkP=null;
+async function askAPI(onText){
+ sdkP=sdkP||import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.19.0/+esm');
+ const Anthropic=(await sdkP).default;
+ const client=new Anthropic({apiKey:apiKey(),dangerouslyAllowBrowser:true});
+ const msgs=[];for(const m of chat.slice(-12)){if(m.r==='n')continue;const role=m.r==='u'?'user':'assistant';if(!msgs.length&&role!=='user')continue;const last=msgs[msgs.length-1];if(last&&last.role===role)last.content+='\n'+m.t;else msgs.push({role,content:m.t})}
+ const stream=client.messages.stream({model:'claude-opus-5-5',max_tokens:1024,output_config:{effort:'low'},system:chatCtx(),messages:msgs});
+ let txt='';
+ for await(const ev of stream){if(ev.type==='content_block_delta'&&ev.delta.type==='text_delta'){txt+=ev.delta.text;onText({text:txt})}}
+ const fin=await stream.finalMessage();
+ if(fin.stop_reason==='refusal')return "Sorry, I can't help with that one. Ask me something else.";
+ return fin.content.filter(b=>b.type==='text').map(b=>b.text).join('')||txt;
+}
+function keyBox(){
+ return `<form class="keybox" id="keyForm"><b>Chat with the real Claude here</b><p>Paste your Claude API key once. It stays only on this device.</p><input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="Claude API key"><button class="main">Save key</button></form>`;
 }
 const withTime=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms))]);
 let sampleFn;
@@ -440,8 +460,12 @@ async function sendChat(text){
  const prompt=chatCtx()+'\n\nConversation so far:\n'+hist+'\n\nUser: '+text.slice(0,2000)+'\n\nReply as Claude:';
  let reply='';
  try{
-  const sample=await getSample();
-  if(sample){
+  const sample=inClaude?await getSample():null;
+  if(!sample&&!inClaude&&apiKey()){
+   const onText=({text:t})=>{const el=document.getElementById('typing'),v=String(t||'').replace(/\[\[[^\]]*\]?\]?/g,'').trim();if(el&&v){el.textContent=v;const b=document.getElementById('msgs');if(b)b.scrollTop=b.scrollHeight}};
+   try{reply=await withTime(askAPI(onText),60000)}
+   catch(e){if(e?.code==='timeout')throw e;const st=e?.status;reply=st===401?'That API key did not work. Open More, remove the key, and paste it again.':st===429?'Too many messages right now. Wait a minute and try again.':st===402||/credit|billing/i.test(e?.message||'')?'Your Claude API account needs credit. Add some at platform.claude.com, then try again.':`Sorry, I could not reach Claude (${String(st||e?.message||e).slice(0,60)}). Try again.`}
+  }else if(sample){
    const ac=new AbortController();
    const onText=({text:t})=>{const el=document.getElementById('typing'),v=String(t||'').replace(/\[\[[^\]]*\]?\]?/g,'').trim();if(el&&v){el.textContent=v;const b=document.getElementById('msgs');if(b)b.scrollTop=b.scrollHeight}};
    let r;
@@ -452,7 +476,7 @@ async function sendChat(text){
   }else{
    const eng=engine;
    if(eng){const r=await eng.chat.completions.create({messages:[{role:'system',content:chatCtx()},...chat.slice(-11,-1).filter(m=>m.r!=='n').map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})),{role:'user',content:text.slice(0,1000)}],temperature:0.6,max_tokens:300});reply=r.choices[0].message.content||''}
-   else reply=inClaude?`I can't reach Claude from here right now. Close and reopen the page, then try again.`:`On this copy I can't think properly. For the real me, open the Claude version: ${ARTURL}`;
+   else reply=inClaude?`I can't reach Claude from here right now. Close and reopen the page, then try again.`:`Add your Claude API key in the box above and I can answer you properly here.`;
   }
  }catch(e){console.warn('chat error',e);reply=e?.code==='not_granted'?'I need your permission to reply. Send your message again and tap Allow when Claude asks.':e?.code==='rate_limited'?'Too many messages for now. Wait a minute, then try again.':e?.code==='timeout'?'Sorry, that took too long. Please send it again.':`Sorry, something went wrong (${String(e?.code||e?.message||e).slice(0,60)}). Please send it again.`}
  clearTimeout(hint);
@@ -470,8 +494,10 @@ function more(){
   <a href="#pipeline">Restaurants and ideas<small>Who you talked to, idea bank</small></a>
   <a href="#report">Weekly report<small>Your score for the week</small></a>
   <a href="#dash">Dashboard<small>Level, milestones, stats, pep talk</small></a>
+  ${!inClaude&&apiKey()?'<button type="button" id="rmKey">Remove my API key<small>Stop using your key on this device</small></button>':''}
   <button type="button" id="openDeep">Talk to Deep<small>Voice assistant and voice settings</small></button>
  </div></div>`;
+ const rk=document.getElementById('rmKey');if(rk)rk.onclick=()=>{try{localStorage.removeItem(KEYK)}catch(e){}toast('Key removed');more()};
  document.getElementById('openDeep').onclick=()=>{if(D.panel.hidden)D.btn.click()};
 }
 
